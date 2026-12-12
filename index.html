@@ -28,8 +28,8 @@
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo">U</div><div><strong>UNIVERSO IA</strong><small>Painel contínuo de crescimento</small></div></div><div class="pill">@universo__ai</div></header>
-<section class="hero"><div class="eyebrow">Acompanhamento sem interrupções</div><h1>Metas Universo IA</h1><p>Sem filtros: acompanhe todas as semanas e todos os meses em sequência.</p></section>
+<header class="top"><div class="brand"><div class="logo">U</div><div><strong>UNIVERSO IA</strong><small>Painel de metas a partir de hoje</small></div></div><div class="pill">@universo__ai</div></header>
+<section class="hero"><div class="eyebrow">Acompanhamento sem interrupções</div><h1>Metas Universo IA</h1><p>Acompanhe os resultados a partir de hoje, sem compensar dias anteriores.</p></section>
 <div class="statusline"><span class="status warn" id="connectionStatus">Verificando Instagram…</span><span class="sub" id="updatedAt">Aguardando sincronização</span></div>
 <section class="summary" style="margin-top:14px"><div class="mini"><small>Seguidores atuais</small><strong id="followersNow">—</strong></div><div class="mini"><small>Visualizações no mês atual</small><strong id="viewsNow">—</strong></div><div class="mini"><small>Dias registrados</small><strong id="daysCount">0</strong></div></section>
 <div class="actions"><button class="btn primary" id="syncBtn" onclick="syncNow(true)">↻ Atualizar agora</button><button class="btn" id="installBtn" onclick="installPWA()">⇩ Instalar aplicativo</button><button class="btn" id="connectBtn" onclick="connectInstagram()">Conectar Instagram</button></div>
@@ -41,13 +41,6 @@
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Seguidores · meta mensal</h3><div class="sub">Objetivo: +40 seguidores por mês</div></div><span class="chart-tag">MENSAL</span></div><div id="followersMonthChart" class="chart-wrap"></div></section>
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · meta semanal</h3><div class="sub">Objetivo: 3.500 visualizações por semana</div></div><span class="chart-tag">SEMANAL</span></div><div id="viewsWeekChart" class="chart-wrap"></div></section>
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · meta mensal</h3><div class="sub">Objetivo: 15.000 visualizações por mês</div></div><span class="chart-tag">MENSAL</span></div><div id="viewsMonthChart" class="chart-wrap"></div></section>
-</div>
-<div class="section"><h2>Evolução contínua</h2><span class="hint">Histórico completo, sem filtros</span></div>
-<div class="chart-grid">
-<section class="panel chart-panel"><div class="chart-head"><div><h3>Seguidores · semanas em sequência</h3><div class="sub">Cada coluna representa uma semana</div></div><span class="chart-tag">CONTÍNUO</span></div><div id="followersContinuousWeek" class="chart-wrap"></div></section>
-<section class="panel chart-panel"><div class="chart-head"><div><h3>Seguidores · meses em sequência</h3><div class="sub">Cada coluna representa um mês</div></div><span class="chart-tag">CONTÍNUO</span></div><div id="followersContinuousMonth" class="chart-wrap"></div></section>
-<section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · semanas em sequência</h3><div class="sub">Cada coluna representa uma semana</div></div><span class="chart-tag">CONTÍNUO</span></div><div id="viewsContinuousWeek" class="chart-wrap"></div></section>
-<section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · meses em sequência</h3><div class="sub">Cada coluna representa um mês</div></div><span class="chart-tag">CONTÍNUO</span></div><div id="viewsContinuousMonth" class="chart-wrap"></div></section>
 </div>
 <div class="section"><h2>Projeção de crescimento</h2><span class="hint">Simulação com base nas metas definidas</span></div>
 <section class="panel projection"><div class="projection-top"><div><h3>Até quando quer projetar?</h3><p class="sub">Escolha uma data futura para estimar o crescimento se o ritmo das metas for mantido.</p></div><label class="date-field">Data final<input type="date" id="projectionDate" onchange="renderProjection()"></label></div><div class="projection-results"><div class="projection-card"><span>Seguidores estimados</span><strong id="projectedFollowers">—</strong><small id="followersProjectionDetail">Informe uma data</small></div><div class="projection-card"><span>Novos seguidores</span><strong id="projectedGain">—</strong><small>Estimativa pelo ritmo das metas</small></div><div class="projection-card"><span>Visualizações estimadas</span><strong id="projectedViews">—</strong><small id="viewsProjectionDetail">Projeção proporcional</small></div></div><p class="projection-note" id="projectionNote">A projeção será calculada a partir do total atual e da meta mensal. Não é uma previsão garantida.</p></section>
@@ -86,9 +79,31 @@ const fullDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",ye
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(action){const r=await fetch(API+"?action="+action,{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Falha na integração");return j;}
 function monday(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;}
-function groupPeriods(kind){const map=new Map();for(const r of metrics){const d=parseDate(r.metric_date);let start,end,key,label;if(kind==="week"){start=monday(d);end=new Date(start);end.setDate(end.getDate()+6);key=dateKey(start);label="Semana "+String(Math.floor((start.getDate()-1)/7)+1);}else{start=new Date(d.getFullYear(),d.getMonth(),1,12);end=new Date(d.getFullYear(),d.getMonth()+1,0,12);key=String(d.getFullYear())+"-"+String(d.getMonth()+1).padStart(2,"0");label=start.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});}
-if(!map.has(key))map.set(key,{key,label,start,end,rows:[]});map.get(key).rows.push(r);}
-return [...map.values()].sort((a,b)=>a.start-b.start).map(p=>{p.rows.sort((a,b)=>a.metric_date.localeCompare(b.metric_date));const last=p.rows[p.rows.length-1];const previous=metrics.filter(r=>r.metric_date<p.rows[0].metric_date).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];const before=Number(previous?.followers_count??INITIAL_FOLLOWERS);const followers=Math.max(0,Number(last.followers_count||0)-before);const raw=last.raw||{};const views=Number(kind==="week"?(raw.views_week??0):(raw.views_month??last.views??0));return {...p,followers,views,percentFollowers:pct(followers,GOALS[kind].followers),percentViews:pct(views,GOALS[kind].views),recordCount:p.rows.length};});}
+function periodBounds(kind){
+ const start=new Date();start.setHours(12,0,0,0);
+ const end=kind==="week"?new Date(start):new Date(start.getFullYear(),start.getMonth()+1,0,12);
+ if(kind==="week")end.setDate(end.getDate()+6);
+ return {start,end,key:kind+"-"+dateKey(start),label:kind==="week"?"Semana atual":start.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})};
+}
+function sumViewsInRange(rows,start){
+ let total=0,previous=metrics.filter(r=>r.metric_date<dateKey(start)).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
+ let previousValue=Number(previous?.raw?.views_month??0);
+ for(const r of rows.slice().sort((a,b)=>a.metric_date.localeCompare(b.metric_date))){
+  const current=Number(r.raw?.views_month??r.views??0);
+  total+=current>=previousValue?current-previousValue:current;
+  previousValue=current;
+ }
+ return total;
+}
+function groupPeriods(kind){
+ const bounds=periodBounds(kind),startKey=dateKey(bounds.start),endKey=dateKey(bounds.end);
+ const rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ if(!rows.length)return [];
+ const last=rows[rows.length-1],previous=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
+ const before=Number(previous?.followers_count??INITIAL_FOLLOWERS);
+ const followers=Math.max(0,Number(last.followers_count||0)-before),views=sumViewsInRange(rows,bounds.start);
+ return [{...bounds,rows,followers,views,percentFollowers:pct(followers,GOALS[kind].followers),percentViews:pct(views,GOALS[kind].views),recordCount:rows.length}];
+}
 function periodCard(p,kind){const goal=GOALS[kind],title=kind==="week"?p.label:p.label.charAt(0).toUpperCase()+p.label.slice(1);const dates=shortDate(p.start)+" a "+shortDate(p.end);const complete=p.percentFollowers>=100&&p.percentViews>=100;return '<article class="period-card"><div class="period-top"><div><div class="period-name">'+escapeHtml(title)+'</div><div class="period-date">'+dates+' · '+p.recordCount+' registro(s)</div></div><span class="period-badge">'+(complete?"Meta concluída":p.percentFollowers>=100||p.percentViews>=100?"Em progresso":"Acompanhando")+'</span></div><div class="period-stats"><div class="stat"><small>Seguidores</small><strong>'+fmt(p.followers)+' <em>/ '+goal.followers+'</em></strong><div class="progress"><i style="width:'+Math.min(100,p.percentFollowers)+'%"></i></div><span class="percent">'+p.percentFollowers+'%</span></div><div class="stat"><small>Visualizações</small><strong>'+fmt(p.views)+' <em>/ '+fmt(goal.views)+'</em></strong><div class="progress"><i style="width:'+Math.min(100,p.percentViews)+'%"></i></div><span class="percent">'+p.percentViews+'%</span></div></div></article>';}
 function simpleChart(periods,metric,goal,color,label){
  if(!periods.length)return '<div class="chart-empty">Os dados aparecerão aqui quando houver registros deste período.</div>';
@@ -101,18 +116,24 @@ function simpleChart(periods,metric,goal,color,label){
 function compact(n){n=Number(n||0);return n>=1000?(n/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":fmt(Math.round(n));}
 function periodLabel(p){if(p.start.getDate()===1&&p.end.getMonth()===p.start.getMonth())return p.start.toLocaleDateString("pt-BR",{month:"short",year:"2-digit"}).replace(".","");return shortDate(p.start);}
 function dailyProgressChart(kind,metric,goal,color,label){
- const latest=metrics.length?parseDate(metrics[metrics.length-1].metric_date):new Date();
- const start=kind==="week"?monday(latest):new Date(latest.getFullYear(),latest.getMonth(),1,12);
- const rows=metrics.filter(r=>parseDate(r.metric_date)>=start&&parseDate(r.metric_date)<=latest).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
- if(!rows.length)return '<div class="chart-empty">Aguardando os registros diários deste período.</div>';
- const baseline=INITIAL_FOLLOWERS,days=kind==="week"?7:new Date(latest.getFullYear(),latest.getMonth()+1,0).getDate();
- const values=rows.map((r,i)=>({date:parseDate(r.metric_date),value:metric==="followers"?Math.max(0,Number(r.followers_count||0)-baseline):Number(kind==="week"?(r.raw?.views_week??0):(r.raw?.views_month??r.views??0)),target:goal*(Math.min(days,Math.max(1,Math.floor((parseDate(r.metric_date)-start)/86400000)+1))/days)}));
+ const bounds=periodBounds(kind),startKey=dateKey(bounds.start),endKey=dateKey(bounds.end);
+ const rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ if(!rows.length)return '<div class="chart-empty">Aguardando registros a partir de hoje neste período.</div>';
+ const baselineRow=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
+ const baseline=Number(baselineRow?.followers_count??INITIAL_FOLLOWERS);
+ let cumulativeViews=0,previous=Number(baselineRow?.raw?.views_month??0);
+ const values=rows.map(r=>{
+  const current=Number(r.raw?.views_month??r.views??0);
+  cumulativeViews+=current>=previous?current-previous:current;previous=current;
+  const date=parseDate(r.metric_date),elapsed=Math.min(Math.floor((date-bounds.start)/86400000)+1,Math.floor((bounds.end-bounds.start)/86400000)+1);
+  return {date,value:metric==="followers"?Math.max(0,Number(r.followers_count||0)-baseline):cumulativeViews,target:goal*elapsed/(Math.floor((bounds.end-bounds.start)/86400000)+1)};
+ });
  const W=760,H=225,L=48,R=18,T=25,B=44,pw=W-L-R,ph=H-T-B,slot=pw/values.length,max=Math.max(goal,...values.map(v=>v.value),1)*1.12,y=v=>T+ph-v/max*ph,bar=Math.max(7,Math.min(32,slot*.42));let out="",targetPoints=[];
  for(let k=0;k<=4;k++){const yy=T+ph*k/4,v=max*(1-k/4);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#303550" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end" fill="#939bb9" font-size="10">'+compact(v)+'</text>';}
  values.forEach((v,i)=>{const x=L+slot*i+slot/2,yy=y(v.value),hh=T+ph-yy;out+='<rect x="'+(x-bar/2)+'" y="'+yy+'" width="'+bar+'" height="'+Math.max(2,hh)+'" rx="4" fill="'+color+'"><title>'+fullDate(v.date)+': '+fmt(v.value)+' '+label+'</title></rect>';if(values.length<=12||i%Math.ceil(values.length/10)===0||i===values.length-1)out+='<text x="'+x+'" y="'+Math.max(15,yy-6)+'" text-anchor="middle" fill="#f5f6ff" font-size="9" font-weight="750">'+compact(v.value)+'</text>';targetPoints.push(x+","+y(v.target));if(values.length<=10||i%Math.ceil(values.length/8)===0||i===values.length-1)out+='<text x="'+x+'" y="'+(H-17)+'" text-anchor="middle" fill="#a4abc5" font-size="9">'+shortDate(v.date)+'</text>';});
  out+='<polyline points="'+targetPoints.join(" ")+'" fill="none" stroke="#ffc879" stroke-width="2.5" stroke-dasharray="6 4"/>';
- const current=values[values.length-1];out+='<text x="'+(W-R)+'" y="13" text-anchor="end" fill="#ffc879" font-size="10">Ritmo esperado: '+compact(current.target)+' / '+compact(goal)+'</text>';
- return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolução diária de '+label+' comparada com ritmo da meta">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:'+color+'"></i>Resultado acumulado</span><span><i class="legend-dot" style="background:#ffc879"></i>Ritmo necessário para a meta</span></div>';
+ out+='<text x="'+(W-R)+'" y="13" text-anchor="end" fill="#ffc879" font-size="10">Meta do período: '+compact(goal)+' · '+shortDate(bounds.start)+' a '+shortDate(bounds.end)+'</text>';
+ return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolução diária de '+label+' comparada com a meta">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:'+color+'"></i>Resultado acumulado desde hoje</span><span><i class="legend-dot" style="background:#ffc879"></i>Ritmo esperado</span></div>';
 }
 function continuousChart(periods,metric,goal,color,label){return simpleChart(periods,metric,goal,color,label);}
 function expectedToDate(p,kind,goal){
@@ -167,22 +188,10 @@ function consolidatedTable(weeks,months,metric,filterId){
  return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Tipo</th><th>Período</th><th>Resultado real</th><th>Meta</th><th>% da meta</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function postPeriods(kind){
- const measured=metrics.filter(r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).slice().sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ const bounds=periodBounds(kind),startKey=dateKey(bounds.start),endKey=dateKey(bounds.end);
+ const measured=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey&&r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined);
  if(!measured.length)return [];
- const anchor=parseDate(measured[0].metric_date);
- const span=kind==="week"?7:30;
- const map=new Map();
- for(const r of measured){
-  const d=parseDate(r.metric_date);
-  const offset=Math.max(0,Math.floor((d-anchor)/86400000));
-  const index=Math.floor(offset/span);
-  const start=new Date(anchor);start.setDate(start.getDate()+index*span);
-  const end=new Date(start);end.setDate(end.getDate()+span-1);
-  const key=String(index);
-  if(!map.has(key))map.set(key,{key,label:(kind==="week"?"Ciclo de 7 dias ":"Ciclo de 30 dias ")+(index+1),start,end,posts:0,recordedDays:0});
-  const p=map.get(key);p.posts+=Number(r.raw.posts_today||0);p.recordedDays++;
- }
- return [...map.values()].sort((a,b)=>a.start-b.start);
+ return [{key:kind+"-current",label:kind==="week"?"Semana atual":"Mês atual",start:bounds.start,end:bounds.end,posts:measured.reduce((n,r)=>n+Number(r.raw.posts_today||0),0),recordedDays:measured.length}];
 }
 function postsPeriodTable(periods,kind){
  if(!periods.length)return '<div class="empty">Aguardando os primeiros registros automáticos de postagens do Instagram.</div>';
@@ -197,7 +206,7 @@ function postsPeriodTable(periods,kind){
  return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Período</th><th>Postagens realizadas</th><th>Esperado até hoje</th><th>Meta total</th><th>% da meta</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function renderPostsTables(){
- const daily=metrics.filter(r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).slice().reverse();
+ const todayKey=dateKey(new Date());const daily=metrics.filter(r=>r.metric_date>=todayKey&&r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).slice().reverse();
  document.getElementById("dailyPostsTable").innerHTML=daily.length?'<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Data</th><th>Postagens</th><th>Meta diária</th><th>% da meta</th><th>Status</th></tr></thead><tbody>'+daily.map(r=>{const n=Number(r.raw.posts_today||0),percent=pct(n,GOALS.daily.posts);return '<tr><td data-label="Data">'+fullDate(parseDate(r.metric_date))+'</td><td class="table-result" data-label="Postagens">'+fmt(n)+'</td><td data-label="Meta diária">3</td><td data-label="% da meta">'+percent+'%</td><td data-label="Status">'+(n>=3?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>')+'</td></tr>';}).join("")+'</tbody></table></div>':'<div class="empty">Aguardando a primeira sincronização automática das postagens.</div>';
  document.getElementById("weeklyPostsTable").innerHTML=postsPeriodTable(postPeriods("week"),"week");
  document.getElementById("monthlyPostsTable").innerHTML=postsPeriodTable(postPeriods("month"),"month");
@@ -224,10 +233,6 @@ function render(){
  document.getElementById("followersMonthChart").innerHTML=dailyProgressChart("month","followers",GOALS.month.followers,"#b17cff","seguidores");
  document.getElementById("viewsWeekChart").innerHTML=dailyProgressChart("week","views",GOALS.week.views,"#59cfe0","visualizações");
  document.getElementById("viewsMonthChart").innerHTML=dailyProgressChart("month","views",GOALS.month.views,"#59cfe0","visualizações");
- document.getElementById("followersContinuousWeek").innerHTML=continuousChart(weeks,"followers",GOALS.week.followers,"#8f7cff","seguidores");
- document.getElementById("followersContinuousMonth").innerHTML=continuousChart(months,"followers",GOALS.month.followers,"#b17cff","seguidores");
- document.getElementById("viewsContinuousWeek").innerHTML=continuousChart(weeks,"views",GOALS.week.views,"#59cfe0","visualizações");
- document.getElementById("viewsContinuousMonth").innerHTML=continuousChart(months,"views",GOALS.month.views,"#59cfe0","visualizações");
  renderTables();
  renderPostsTables();
  document.getElementById("history").innerHTML=metrics.length?'<div class="data-table-wrap"><table class="history"><thead><tr><th>Data</th><th>Seguidores totais</th><th>Visualizações do mês</th></tr></thead><tbody>'+metrics.slice().reverse().slice(0,100).map(r=>'<tr><td data-label="Data">'+fullDate(parseDate(r.metric_date))+'</td><td data-label="Seguidores totais">'+fmt(r.followers_count)+'</td><td data-label="Visualizações do mês">'+fmt(r.views)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">Ainda não há dias registrados.</div>';
