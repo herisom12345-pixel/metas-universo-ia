@@ -1,7 +1,16 @@
 {
- "name":"Metas Universo IA","short_name":"Metas Universo IA",
- "description":"Painel de metas do Instagram Universo IA",
- "start_url":"/","scope":"/","display":"standalone",
- "background_color":"#0b0b16","theme_color":"#0b0b16",
- "icons":[{"src":"/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "id": "/",
+  "name": "Metas Universo IA",
+  "short_name": "Metas IA",
+  "description": "Acompanhe continuamente as metas semanais e mensais do Instagram Universo IA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#090a14",
+  "theme_color": "#0b0b16",
+  "icons": [
+    {"src": "/icons/icon.svg", "sizes": "192x192 512x512 any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
 }
