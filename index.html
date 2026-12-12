@@ -25,6 +25,29 @@
 .views-heading .tracking-tag{color:#9ceaf2;border-color:#66d9e845;background:#66d9e812}.posts-heading .tracking-tag{color:#9df0c9;border-color:#65e0aa45;background:#65e0aa12}
 #tablesTab>.section:not(.tracking-heading){margin:22px 2px 10px}#tablesTab>.panel{margin-bottom:8px}
 @media(max-width:520px){.tracking-heading{padding:15px 13px;gap:10px}.tracking-heading h2{font-size:18px}.tracking-tag{font-size:8px;padding:6px 7px}.tracking-icon{width:38px;height:38px;flex-basis:38px}}
+
+/* Identidade visual por indicador: roxo = seguidores, azul = visualizações, verde = postagens */
+.tracking-heading.followers-heading{background:linear-gradient(118deg,#33245f 0%,#211a43 58%,#17172d 100%);border-color:#7055bd;box-shadow:0 14px 34px #7e5ce522}
+.tracking-heading.views-heading{background:linear-gradient(118deg,#123d52 0%,#142d43 58%,#151b30 100%);border-color:#347e9c;box-shadow:0 14px 34px #3bb6d322}
+.tracking-heading.posts-heading{background:linear-gradient(118deg,#164a3c 0%,#17382f 58%,#151d2d 100%);border-color:#398c70;box-shadow:0 14px 34px #48c79622}
+.followers-heading:after{background:radial-gradient(circle,#a58aff44,transparent 70%)}
+.views-heading:after{background:radial-gradient(circle,#66d9e844,transparent 70%)}
+.posts-heading:after{background:radial-gradient(circle,#65e0aa44,transparent 70%)}
+#weeklyFollowersTable,#monthlyFollowersTable,#consolidatedFollowersTable{background:linear-gradient(145deg,#211b3b,#17172a);border-color:#51417f}
+#weeklyViewsTable,#monthlyViewsTable,#consolidatedViewsTable{background:linear-gradient(145deg,#142f40,#151d30);border-color:#32647d}
+#dailyPostsTable,#weeklyPostsTable,#monthlyPostsTable{background:linear-gradient(145deg,#17372f,#151f2c);border-color:#326b57}
+#tablesTab>.summary{background:linear-gradient(120deg,#143d32,#172c2c);border:1px solid #326b57;border-radius:18px;padding:12px}
+#tablesTab>.summary .mini{background:linear-gradient(145deg,#205342,#183d35);border-color:#397c65}
+#tablesTab>.summary .mini strong{color:#a7f1ce}
+#weeklyFollowersTable .history th,#monthlyFollowersTable .history th,#consolidatedFollowersTable .history th{background:#34275a}
+#weeklyViewsTable .history th,#monthlyViewsTable .history th,#consolidatedViewsTable .history th{background:#17445b}
+#dailyPostsTable .history th,#weeklyPostsTable .history th,#monthlyPostsTable .history th{background:#1c513f}
+.chart-panel:has(#followersWeekChart),.chart-panel:has(#followersMonthChart){background:linear-gradient(145deg,#211b3b,#151729);border-color:#51417f}
+.chart-panel:has(#viewsWeekChart),.chart-panel:has(#viewsMonthChart){background:linear-gradient(145deg,#142f40,#151d30);border-color:#32647d}
+.chart-panel:has(#followersWeekChart) .chart-tag,.chart-panel:has(#followersMonthChart) .chart-tag{background:#9c83ff20;color:#c6b9ff;border-color:#9c83ff55}
+.chart-panel:has(#viewsWeekChart) .chart-tag,.chart-panel:has(#viewsMonthChart) .chart-tag{background:#66d9e820;color:#9ceaf2;border-color:#66d9e855}
+@media(max-width:520px){.tracking-heading.followers-heading,.tracking-heading.views-heading,.tracking-heading.posts-heading{border-radius:16px}}
+
 </style>
 </head>
 <body><main class="wrap">
