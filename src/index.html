@@ -40,8 +40,10 @@
 <section class="panel projection"><div class="projection-top"><div><h3>Até quando quer projetar?</h3><p class="sub">Escolha uma data futura para estimar o crescimento se o ritmo das metas for mantido.</p></div><label class="date-field">Data final<input type="date" id="projectionDate" onchange="renderProjection()"></label></div><div class="projection-results"><div class="projection-card"><span>Seguidores estimados</span><strong id="projectedFollowers">—</strong><small id="followersProjectionDetail">Informe uma data</small></div><div class="projection-card"><span>Novos seguidores</span><strong id="projectedGain">—</strong><small>Estimativa pelo ritmo das metas</small></div><div class="projection-card"><span>Visualizações estimadas</span><strong id="projectedViews">—</strong><small id="viewsProjectionDetail">Projeção proporcional</small></div></div><p class="projection-note" id="projectionNote">A projeção será calculada a partir do total atual e da meta mensal. Não é uma previsão garantida.</p></section>
 </section>
 <section id="tablesTab" hidden>
-<div class="section"><h2>Relatórios semanais</h2><span class="hint">Mesmos dados dos gráficos</span></div><section class="panel" id="weeklyTable"></section>
-<div class="section"><h2>Relatórios mensais</h2><span class="hint">Mesmos dados dos gráficos</span></div><section class="panel" id="monthlyTable"></section>
+<div class="section"><h2>Seguidores · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyFollowersTable"></section>
+<div class="section"><h2>Visualizações · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyViewsTable"></section>
+<div class="section"><h2>Seguidores · mensal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="monthlyFollowersTable"></section>
+<div class="section"><h2>Visualizações · mensal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="monthlyViewsTable"></section>
 <div class="section"><h2>Histórico diário</h2><span class="hint">Registros recebidos da Meta</span></div><section class="panel" id="history"></section>
 </section><p class="note">Metas fixas: semanal +10 seguidores e 3.500 visualizações; mensal +40 seguidores e 15.000 visualizações. Os gráficos mostram resultados reais e a linha de referência da meta. O histórico começa quando os dados passaram a ser registrados pela Meta; períodos antigos não são inventados. O painel atualiza ao abrir e a cada 15 minutos. A projeção é uma simulação baseada nas metas, não uma promessa de crescimento.</p>
 </main>
@@ -88,39 +90,36 @@ function dailyProgressChart(kind,metric,goal,color,label){
  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolução diária de '+label+' comparada com ritmo da meta">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:'+color+'"></i>Resultado acumulado</span><span><i class="legend-dot" style="background:#ffc879"></i>Ritmo necessário para a meta</span></div>';
 }
 function continuousChart(periods,metric,goal,color,label){return simpleChart(periods,metric,goal,color,label);}
-function periodTable(periods,kind){
- if(!periods.length)return '<div class="empty">Ainda não há períodos registrados.</div>';
- const goal=GOALS[kind];
- const rows=periods.slice().reverse().map(p=>{
-  const title=kind==="week"?p.label:p.label.charAt(0).toUpperCase()+p.label.slice(1);
-  const date=shortDate(p.start)+" a "+shortDate(p.end);
-  const followerDone=p.percentFollowers>=100,viewsDone=p.percentViews>=100;
-  const followerStatus=followerDone?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>';
-  const viewsStatus=viewsDone?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>';
-  return '<tr><td>'+escapeHtml(title)+'<span class="table-sub">'+date+'</span></td>'+
-   '<td class="table-result">'+fmt(p.followers)+'</td><td>'+goal.followers+'</td>'+
-   '<td>'+p.percentFollowers+'%<div class="table-progress"><i style="width:'+Math.min(100,p.percentFollowers)+'%"></i></div></td><td>'+followerStatus+'</td>'+
-   '<td class="table-result">'+fmt(p.views)+'</td><td>'+fmt(goal.views)+'</td>'+
-   '<td>'+p.percentViews+'%<div class="table-progress"><i style="width:'+Math.min(100,p.percentViews)+'%"></i></div></td><td>'+viewsStatus+'</td></tr>';
- }).join("");
- return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th rowspan="2">Período</th><th colspan="4">Seguidores</th><th colspan="4">Visualizações</th></tr><tr><th>Resultado</th><th>Meta</th><th>% atingimento</th><th>Meta atingida?</th><th>Resultado</th><th>Meta</th><th>% atingimento</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+function expectedToDate(p,kind,goal){
+ const today=new Date();today.setHours(0,0,0,0);
+ const periodStart=new Date(p.start);periodStart.setHours(0,0,0,0);
+ const periodEnd=new Date(p.end);periodEnd.setHours(0,0,0,0);
+ const end=today<periodEnd?today:periodEnd;
+ if(end<periodStart)return 0;
+ const elapsed=Math.floor((end-periodStart)/86400000)+1;
+ const total=Math.floor((periodEnd-periodStart)/86400000)+1;
+ return goal*elapsed/total;
 }
-function periodTable(periods,kind){
+function displayExpected(value,kind){
+ return kind==="week"||kind==="month" ? (Number.isInteger(value)?fmt(value):value.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})) : fmt(value);
+}
+function periodTable(periods,kind,metric){
  if(!periods.length)return '<div class="empty">Ainda não há períodos registrados.</div>';
- const goal=GOALS[kind];
+ const goal=GOALS[kind][metric];
  const rows=periods.slice().reverse().map(p=>{
   const title=kind==="week"?p.label:p.label.charAt(0).toUpperCase()+p.label.slice(1);
   const date=shortDate(p.start)+" a "+shortDate(p.end);
-  const followerDone=p.percentFollowers>=100,viewsDone=p.percentViews>=100;
-  const followerStatus=followerDone?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>';
-  const viewsStatus=viewsDone?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>';
+  const actual=Number(p[metric]||0);
+  const expected=expectedToDate(p,kind,goal);
+  const percent=pct(actual,goal);
+  const done=percent>=100;
+  const status=done?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>';
   return '<tr><td>'+escapeHtml(title)+'<span class="table-sub">'+date+'</span></td>'+
-   '<td class="table-result">'+fmt(p.followers)+'</td><td>'+goal.followers+'</td>'+
-   '<td>'+p.percentFollowers+'%<div class="table-progress"><i style="width:'+Math.min(100,p.percentFollowers)+'%"></i></div></td><td>'+followerStatus+'</td>'+
-   '<td class="table-result">'+fmt(p.views)+'</td><td>'+fmt(goal.views)+'</td>'+
-   '<td>'+p.percentViews+'%<div class="table-progress"><i style="width:'+Math.min(100,p.percentViews)+'%"></i></div></td><td>'+viewsStatus+'</td></tr>';
+   '<td class="table-result">'+fmt(actual)+'</td><td>'+displayExpected(expected,kind)+'</td><td>'+fmt(goal)+'</td>'+
+   '<td>'+percent+'%<div class="table-progress"><i style="width:'+Math.min(100,percent)+'%"></i></div></td><td>'+status+'</td></tr>';
  }).join("");
- return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th rowspan="2">Período</th><th colspan="4">Seguidores</th><th colspan="4">Visualizações</th></tr><tr><th>Resultado</th><th>Meta</th><th>% atingimento</th><th>Meta atingida?</th><th>Resultado</th><th>Meta</th><th>% atingimento</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+ const metricTitle=metric==="followers"?"Seguidores":"Visualizações";
+ return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Período</th><th>Resultado real</th><th>Resultado esperado até hoje</th><th>Meta total</th><th>% da meta</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function render(){
  const weeks=groupPeriods("week"),months=groupPeriods("month"),last=metrics[metrics.length-1];
@@ -135,8 +134,10 @@ function render(){
  document.getElementById("followersContinuousMonth").innerHTML=continuousChart(months,"followers",GOALS.month.followers,"#b17cff","seguidores");
  document.getElementById("viewsContinuousWeek").innerHTML=continuousChart(weeks,"views",GOALS.week.views,"#59cfe0","visualizações");
  document.getElementById("viewsContinuousMonth").innerHTML=continuousChart(months,"views",GOALS.month.views,"#59cfe0","visualizações");
- document.getElementById("weeklyTable").innerHTML=periodTable(weeks,"week");
- document.getElementById("monthlyTable").innerHTML=periodTable(months,"month");
+ document.getElementById("weeklyFollowersTable").innerHTML=periodTable(weeks,"week","followers");
+ document.getElementById("weeklyViewsTable").innerHTML=periodTable(weeks,"week","views");
+ document.getElementById("monthlyFollowersTable").innerHTML=periodTable(months,"month","followers");
+ document.getElementById("monthlyViewsTable").innerHTML=periodTable(months,"month","views");
  document.getElementById("history").innerHTML=metrics.length?'<div class="data-table-wrap"><table class="history"><thead><tr><th>Data</th><th>Seguidores totais</th><th>Visualizações do mês</th></tr></thead><tbody>'+metrics.slice().reverse().slice(0,100).map(r=>'<tr><td>'+fullDate(parseDate(r.metric_date))+'</td><td>'+fmt(r.followers_count)+'</td><td>'+fmt(r.views)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">Ainda não há dias registrados.</div>';
  renderProjection();
 }
