@@ -5,13 +5,13 @@ Painel de metas do Instagram conectado ao Supabase Edge Function `instagram-insi
 ## Metas
 - Semanal: +10 seguidores e 3.500 visualizações.
 - Mensal: +40 seguidores e 15.000 visualizações.
-- O painel consulta o status ao abrir e tenta sincronizar a cada 15 minutos enquanto estiver aberto.
+- O painel consulta o status ao abrir e sincroniza a cada 15 minutos enquanto estiver aberto. As metas usam a semana de segunda a domingo e o mês do dia 1 até o último dia.
 - O cron do Supabase de produção foi verificado ativo em `*/15 * * * *`.
 
 ## Arquivos
 - `index.html`: aplicação web.
 - `src/index.html`: cópia da origem publicada recuperada.
-- `supabase/functions/instagram-insights/index.ts`: fonte recuperada diretamente da Edge Function ativa no Supabase (versão 11).
+- `supabase/functions/instagram-insights/index.ts`: fonte recuperada diretamente da Edge Function ativa no Supabase (versão 12).
 - `supabase/migrations/20261212190000_instagram_insights.sql`: estrutura mínima das tabelas da integração.
 - `manifest.webmanifest`, `sw.js`, `icons/icon.svg`: PWA básico; o service worker não armazena respostas privadas da API.
 
