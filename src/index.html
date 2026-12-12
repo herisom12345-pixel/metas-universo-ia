@@ -64,6 +64,7 @@
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Seguidores · meta mensal</h3><div class="sub">Objetivo: +40 seguidores por mês</div></div><span class="chart-tag">MENSAL</span></div><div id="followersMonthChart" class="chart-wrap"></div></section>
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · meta semanal</h3><div class="sub">Objetivo: 3.500 visualizações por semana</div></div><span class="chart-tag">SEMANAL</span></div><div id="viewsWeekChart" class="chart-wrap"></div></section>
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Visualizações · meta mensal</h3><div class="sub">Objetivo: 15.000 visualizações por mês</div></div><span class="chart-tag">MENSAL</span></div><div id="viewsMonthChart" class="chart-wrap"></div></section>
+<section class="panel chart-panel posts-daily-chart"><div class="chart-head"><div><h3>Postagens · meta diária</h3><div class="sub">Objetivo: 3 publicações por dia</div></div><span class="chart-tag">DIÁRIA</span></div><div id="postsDailyChart" class="chart-wrap"></div></section>
 </div>
 <div class="section"><h2>Projeção de crescimento</h2><span class="hint">Simulação com base nas metas definidas</span></div>
 <section class="panel projection"><div class="projection-top"><div><h3>Até quando quer projetar?</h3><p class="sub">Escolha uma data futura para estimar o crescimento se o ritmo das metas for mantido.</p></div><label class="date-field">Data final<input type="date" id="projectionDate" onchange="renderProjection()"></label></div><div class="projection-results"><div class="projection-card"><span>Seguidores estimados</span><strong id="projectedFollowers">—</strong><small id="followersProjectionDetail">Informe uma data</small></div><div class="projection-card"><span>Novos seguidores</span><strong id="projectedGain">—</strong><small>Estimativa pelo ritmo das metas</small></div><div class="projection-card"><span>Visualizações estimadas</span><strong id="projectedViews">—</strong><small id="viewsProjectionDetail">Projeção proporcional</small></div></div><p class="projection-note" id="projectionNote">A projeção será calculada a partir do total atual e da meta mensal. Não é uma previsão garantida.</p></section>
@@ -159,6 +160,16 @@ function dailyProgressChart(kind,metric,goal,color,label){
  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolução diária de '+label+' comparada com a meta">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:'+color+'"></i>Resultado acumulado desde hoje</span><span><i class="legend-dot" style="background:#ffc879"></i>Ritmo esperado</span></div>';
 }
 function continuousChart(periods,metric,goal,color,label){return simpleChart(periods,metric,goal,color,label);}
+function dailyPostsChart(){
+ const bounds=periodBounds("week"),startKey=dateKey(bounds.start),endKey=dateKey(bounds.end);
+ const rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey&&r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ if(!rows.length)return '<div class="chart-empty">Aguardando a sincronização diária das publicações do Instagram.</div>';
+ const W=760,H=225,L=48,R=18,T=28,B=44,pw=W-L-R,ph=H-T-B,slot=pw/rows.length,max=Math.max(GOALS.daily.posts,...rows.map(r=>Number(r.raw.posts_today||0)),1)*1.25,y=v=>T+ph-v/max*ph,bar=Math.max(8,Math.min(38,slot*.48)),targetY=y(GOALS.daily.posts);let out='';
+ for(let k=0;k<=4;k++){const yy=T+ph*k/4,v=max*(1-k/4);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#305044" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end" fill="#9db9ae" font-size="10">'+compact(v)+'</text>';}
+ out+='<line x1="'+L+'" y1="'+targetY+'" x2="'+(W-R)+'" y2="'+targetY+'" stroke="#ffc879" stroke-width="2.5" stroke-dasharray="7 5"/><text x="'+(W-R)+'" y="'+Math.max(13,targetY-7)+'" text-anchor="end" fill="#ffc879" font-size="10" font-weight="700">Meta diária: 3</text>';
+ rows.forEach((r,i)=>{const x=L+slot*i+slot/2,v=Number(r.raw.posts_today||0),yy=y(v),hh=Math.max(2,T+ph-yy),color=v>=GOALS.daily.posts?"#65e0aa":"#d7a65e";out+='<rect x="'+(x-bar/2)+'" y="'+yy+'" width="'+bar+'" height="'+hh+'" rx="5" fill="'+color+'"><title>'+fullDate(parseDate(r.metric_date))+': '+fmt(v)+' de 3 postagens</title></rect><text x="'+x+'" y="'+Math.max(15,yy-7)+'" text-anchor="middle" fill="#f5f6ff" font-size="10" font-weight="750">'+fmt(v)+'</text><text x="'+x+'" y="'+(H-17)+'" text-anchor="middle" fill="#a4c1b5" font-size="9">'+shortDate(parseDate(r.metric_date))+'</text>';});
+ return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Postagens diárias comparadas com meta de três publicações">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:#65e0aa"></i>Meta diária atingida</span><span><i class="legend-dot" style="background:#d7a65e"></i>Abaixo da meta</span><span><i class="legend-dot" style="background:#ffc879"></i>Meta: 3 por dia</span></div>';
+}
 function expectedToDate(p,kind,goal){
  const today=new Date();today.setHours(0,0,0,0);
  const periodStart=new Date(p.start);periodStart.setHours(0,0,0,0);
@@ -256,6 +267,7 @@ function render(){
  document.getElementById("followersMonthChart").innerHTML=dailyProgressChart("month","followers",GOALS.month.followers,"#b17cff","seguidores");
  document.getElementById("viewsWeekChart").innerHTML=dailyProgressChart("week","views",GOALS.week.views,"#59cfe0","visualizações");
  document.getElementById("viewsMonthChart").innerHTML=dailyProgressChart("month","views",GOALS.month.views,"#59cfe0","visualizações");
+  document.getElementById("postsDailyChart").innerHTML=dailyPostsChart();
  renderTables();
  renderPostsTables();
  document.getElementById("history").innerHTML=metrics.length?'<div class="data-table-wrap"><table class="history"><thead><tr><th>Data</th><th>Seguidores totais</th><th>Visualizações do mês</th></tr></thead><tbody>'+metrics.slice().reverse().slice(0,100).map(r=>'<tr><td data-label="Data">'+fullDate(parseDate(r.metric_date))+'</td><td data-label="Seguidores totais">'+fmt(r.followers_count)+'</td><td data-label="Visualizações do mês">'+fmt(r.views)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">Ainda não há dias registrados.</div>';
