@@ -14,7 +14,7 @@
 .tabs{display:flex;gap:8px;padding:5px;background:#101224;border:1px solid var(--line);border-radius:14px;margin:22px 0 25px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(14px)}.tab{flex:1;border:0;border-radius:10px;background:transparent;color:var(--muted);padding:12px;font-weight:800;cursor:pointer}.tab.active{background:linear-gradient(120deg,#7660db,#9e67b9);color:white;box-shadow:0 5px 18px #6c52c844}.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.chart-panel{min-width:0;padding:17px}.chart-panel h3{font-size:14px}.chart-tag{border:1px solid #39375e;color:#c5b9ff;border-radius:99px;padding:5px 8px;font-size:9px;font-weight:850;letter-spacing:.7px}.chart-wrap{width:100%;overflow:hidden;margin-top:15px;min-height:225px}.chart-wrap svg{width:100%;height:225px;display:block}.chart-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin-top:6px}.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.projection{padding:20px}.projection-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap}.projection h3{margin:0 0 6px}.date-field{font-size:10px;color:var(--muted);font-weight:750;display:grid;gap:6px}.date-field input{background:#0d1020;color:white;border:1px solid #424768;border-radius:10px;padding:10px;font:inherit;font-size:13px}.projection-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}.projection-card{padding:15px;border:1px solid #343958;background:linear-gradient(145deg,#1d203a,#14172a);border-radius:14px;min-width:0}.projection-card span{display:block;color:var(--muted);font-size:10px}.projection-card strong{display:block;font-size:clamp(20px,3vw,29px);margin:8px 0 4px;letter-spacing:-.7px}.projection-card small{font-size:10px;color:#a9b2d1}.projection-note{font-size:10px;color:var(--muted);line-height:1.5;margin:15px 0 0}@media(max-width:700px){.chart-grid{grid-template-columns:1fr}.chart-panel{padding:14px}.chart-wrap{min-height:205px}.chart-wrap svg{height:205px}.projection-results{grid-template-columns:1fr}.projection-card{padding:13px}.tabs{top:4px}}
 
 @media(max-width:650px){.data-table-wrap{overflow:visible;border:0;background:transparent}.period-table,.history:not(.period-table){display:block;width:100%;min-width:0;border-spacing:0}.period-table thead,.history:not(.period-table) thead{display:none}.period-table tbody,.history:not(.period-table) tbody{display:grid;gap:10px}.period-table tr,.history:not(.period-table) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:10px 12px;border:1px solid #303653;border-radius:13px;background:#111426}.period-table td,.history:not(.period-table) td{display:block;min-width:0;white-space:normal;padding:9px 2px;border:0;text-align:left;font-size:12px;overflow-wrap:anywhere}.period-table td:first-child,.history:not(.period-table) td:first-child{grid-column:1/-1;border-bottom:1px solid #292e49;padding-bottom:10px;margin-bottom:3px}.period-table td::before,.history:not(.period-table) td::before{content:attr(data-label);display:block;color:#9da4c1;font-size:9px;font-weight:750;text-transform:uppercase;letter-spacing:.45px;margin-bottom:5px}.period-table td:first-child::before,.history:not(.period-table) td:first-child::before{margin-bottom:4px}.period-table .table-progress{max-width:100%}.history:not(.period-table) tbody tr:nth-child(even){background:#111426}}
-</style>
+\n.table-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;color:var(--muted);font-size:11px;font-weight:700}.table-filter select{background:#111426;color:var(--text);border:1px solid #424768;border-radius:9px;padding:9px 12px;font:inherit;min-width:170px}.divider{height:1px;background:var(--line);margin:30px 0}\n</style>
 </head>
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">U</div><div><strong>UNIVERSO IA</strong><small>Painel contínuo de crescimento</small></div></div><div class="pill">@universo__ai</div></header>
@@ -42,10 +42,15 @@
 <section class="panel projection"><div class="projection-top"><div><h3>Até quando quer projetar?</h3><p class="sub">Escolha uma data futura para estimar o crescimento se o ritmo das metas for mantido.</p></div><label class="date-field">Data final<input type="date" id="projectionDate" onchange="renderProjection()"></label></div><div class="projection-results"><div class="projection-card"><span>Seguidores estimados</span><strong id="projectedFollowers">—</strong><small id="followersProjectionDetail">Informe uma data</small></div><div class="projection-card"><span>Novos seguidores</span><strong id="projectedGain">—</strong><small>Estimativa pelo ritmo das metas</small></div><div class="projection-card"><span>Visualizações estimadas</span><strong id="projectedViews">—</strong><small id="viewsProjectionDetail">Projeção proporcional</small></div></div><p class="projection-note" id="projectionNote">A projeção será calculada a partir do total atual e da meta mensal. Não é uma previsão garantida.</p></section>
 </section>
 <section id="tablesTab">
-<div class="section"><h2>Seguidores · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyFollowersTable"></section>
-<div class="section"><h2>Visualizações · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyViewsTable"></section>
-<div class="section"><h2>Seguidores · mensal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="monthlyFollowersTable"></section>
-<div class="section"><h2>Visualizações · mensal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="monthlyViewsTable"></section>
+<div class="section"><h2>Seguidores</h2><span class="hint">Acompanhamento semanal, mensal e consolidado</span></div>
+<div class="section"><h2>Semanal</h2><span class="hint">Meta: +10 seguidores por semana</span></div><label class="table-filter">Filtrar semana<select id="followersWeekFilter" onchange="renderTables()"><option value="all">Todas as semanas</option></select></label><section class="panel" id="weeklyFollowersTable"></section>
+<div class="section"><h2>Mensal</h2><span class="hint">Meta: +40 seguidores por mês</span></div><label class="table-filter">Filtrar mês<select id="followersMonthFilter" onchange="renderTables()"><option value="all">Todos os meses</option></select></label><section class="panel" id="monthlyFollowersTable"></section>
+<div class="section"><h2>Consolidado de seguidores</h2><span class="hint">Semanas e meses em uma única visão</span></div><label class="table-filter">Tipo de período<select id="followersConsolidatedFilter" onchange="renderTables()"><option value="all">Semanal e mensal</option><option value="week">Somente semanal</option><option value="month">Somente mensal</option></select></label><section class="panel" id="consolidatedFollowersTable"></section>
+<div class="divider"></div>
+<div class="section"><h2>Visualizações</h2><span class="hint">Acompanhamento semanal, mensal e consolidado</span></div>
+<div class="section"><h2>Semanal</h2><span class="hint">Meta: 3.500 visualizações por semana</span></div><label class="table-filter">Filtrar semana<select id="viewsWeekFilter" onchange="renderTables()"><option value="all">Todas as semanas</option></select></label><section class="panel" id="weeklyViewsTable"></section>
+<div class="section"><h2>Mensal</h2><span class="hint">Meta: 15.000 visualizações por mês</span></div><label class="table-filter">Filtrar mês<select id="viewsMonthFilter" onchange="renderTables()"><option value="all">Todos os meses</option></select></label><section class="panel" id="monthlyViewsTable"></section>
+<div class="section"><h2>Consolidado de visualizações</h2><span class="hint">Semanas e meses em uma única visão</span></div><label class="table-filter">Tipo de período<select id="viewsConsolidatedFilter" onchange="renderTables()"><option value="all">Semanal e mensal</option><option value="week">Somente semanal</option><option value="month">Somente mensal</option></select></label><section class="panel" id="consolidatedViewsTable"></section>
 <div class="section"><h2>Histórico diário</h2><span class="hint">Registros recebidos da Meta</span></div><section class="panel" id="history"></section>
 </section><p class="note">Metas fixas: semanal +10 seguidores e 3.500 visualizações; mensal +40 seguidores e 15.000 visualizações. Os gráficos mostram resultados reais e a linha de referência da meta. O histórico começa quando os dados passaram a ser registrados pela Meta; períodos antigos não são inventados. O painel atualiza ao abrir e a cada 15 minutos. A projeção é uma simulação baseada nas metas, não uma promessa de crescimento.</p>
 </main>
@@ -123,6 +128,39 @@ function periodTable(periods,kind,metric){
  const metricTitle=metric==="followers"?"Seguidores":"Visualizações";
  return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Período</th><th>Resultado real</th><th>Resultado esperado até hoje</th><th>Meta total</th><th>% da meta</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
+function fillPeriodFilter(id,periods,allLabel){
+ const el=document.getElementById(id);if(!el)return;
+ const selected=el.value||"all";
+ const options=periods.slice().reverse().map(p=>({value:p.key,label:(p.label||"Período")+" · "+shortDate(p.start)+" a "+shortDate(p.end)}));
+ el.innerHTML='<option value="all">'+allLabel+'</option>'+options.map(o=>'<option value="'+escapeHtml(o.value)+'">'+escapeHtml(o.label)+'</option>').join("");
+ if(options.some(o=>o.value===selected))el.value=selected;else el.value="all";
+}
+function filteredPeriods(periods,id){const value=document.getElementById(id)?.value||"all";return value==="all"?periods:periods.filter(p=>p.key===value);}
+function consolidatedTable(weeks,months,metric,filterId){
+ const mode=document.getElementById(filterId)?.value||"all";
+ const entries=[...(mode==="month"?[]:weeks.map(p=>({...p,kind:"week"}))),...(mode==="week"?[]:months.map(p=>({...p,kind:"month"})))].sort((a,b)=>b.start-a.start);
+ if(!entries.length)return '<div class="empty">Ainda não há períodos registrados.</div>';
+ const rows=entries.map(p=>{
+  const goal=GOALS[p.kind][metric],actual=Number(p[metric]||0),percent=pct(actual,goal);
+  const label=p.kind==="week"?"Semanal":"Mensal";
+  const title=p.kind==="week"?p.label:p.label.charAt(0).toUpperCase()+p.label.slice(1);
+  return '<tr><td data-label="Tipo">'+label+'</td><td data-label="Período">'+escapeHtml(title)+'<span class="table-sub">'+shortDate(p.start)+' a '+shortDate(p.end)+'</span></td><td class="table-result" data-label="Resultado real">'+fmt(actual)+'</td><td data-label="Meta">'+fmt(goal)+'</td><td data-label="% da meta">'+percent+'%<div class="table-progress"><i style="width:'+Math.min(100,percent)+'%"></i></div></td><td data-label="Meta atingida?">'+(percent>=100?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>')+'</td></tr>';
+ }).join("");
+ return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Tipo</th><th>Período</th><th>Resultado real</th><th>Meta</th><th>% da meta</th><th>Meta atingida?</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function renderTables(){
+ const weeks=groupPeriods("week"),months=groupPeriods("month");
+ fillPeriodFilter("followersWeekFilter",weeks,"Todas as semanas");
+ fillPeriodFilter("viewsWeekFilter",weeks,"Todas as semanas");
+ fillPeriodFilter("followersMonthFilter",months,"Todos os meses");
+ fillPeriodFilter("viewsMonthFilter",months,"Todos os meses");
+ document.getElementById("weeklyFollowersTable").innerHTML=periodTable(filteredPeriods(weeks,"followersWeekFilter"),"week","followers");
+ document.getElementById("monthlyFollowersTable").innerHTML=periodTable(filteredPeriods(months,"followersMonthFilter"),"month","followers");
+ document.getElementById("weeklyViewsTable").innerHTML=periodTable(filteredPeriods(weeks,"viewsWeekFilter"),"week","views");
+ document.getElementById("monthlyViewsTable").innerHTML=periodTable(filteredPeriods(months,"viewsMonthFilter"),"month","views");
+ document.getElementById("consolidatedFollowersTable").innerHTML=consolidatedTable(weeks,months,"followers","followersConsolidatedFilter");
+ document.getElementById("consolidatedViewsTable").innerHTML=consolidatedTable(weeks,months,"views","viewsConsolidatedFilter");
+}
 function render(){
  const weeks=groupPeriods("week"),months=groupPeriods("month"),last=metrics[metrics.length-1];
  document.getElementById("followersNow").textContent=last?fmt(last.followers_count):"—";
@@ -136,10 +174,7 @@ function render(){
  document.getElementById("followersContinuousMonth").innerHTML=continuousChart(months,"followers",GOALS.month.followers,"#b17cff","seguidores");
  document.getElementById("viewsContinuousWeek").innerHTML=continuousChart(weeks,"views",GOALS.week.views,"#59cfe0","visualizações");
  document.getElementById("viewsContinuousMonth").innerHTML=continuousChart(months,"views",GOALS.month.views,"#59cfe0","visualizações");
- document.getElementById("weeklyFollowersTable").innerHTML=periodTable(weeks,"week","followers");
- document.getElementById("weeklyViewsTable").innerHTML=periodTable(weeks,"week","views");
- document.getElementById("monthlyFollowersTable").innerHTML=periodTable(months,"month","followers");
- document.getElementById("monthlyViewsTable").innerHTML=periodTable(months,"month","views");
+ renderTables();
  document.getElementById("history").innerHTML=metrics.length?'<div class="data-table-wrap"><table class="history"><thead><tr><th>Data</th><th>Seguidores totais</th><th>Visualizações do mês</th></tr></thead><tbody>'+metrics.slice().reverse().slice(0,100).map(r=>'<tr><td data-label="Data">'+fullDate(parseDate(r.metric_date))+'</td><td data-label="Seguidores totais">'+fmt(r.followers_count)+'</td><td data-label="Visualizações do mês">'+fmt(r.views)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">Ainda não há dias registrados.</div>';
  renderProjection();
 }
