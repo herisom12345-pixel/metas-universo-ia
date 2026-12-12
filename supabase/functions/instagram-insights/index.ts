@@ -1,0 +1,214 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const APP_ID = "1985108555797843";
+const API_VERSION = "v27.0";
+const GRAPH = `https://graph.facebook.com/${API_VERSION}`;
+const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/instagram-insights";
+const FRONTEND = "https://metas-universo-ia.vercel.app";
+const TARGET_USERNAME = "universo___ai";
+const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement"];
+const cors = {
+  "Access-Control-Allow-Origin": FRONTEND,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+async function graph(path: string, token: string, params: Record<string, string> = {}) {
+  const u = new URL(`${GRAPH}/${path.replace(/^\//, "")}`);
+  for (const [k, v] of Object.entries({ ...params, access_token: token })) u.searchParams.set(k, v);
+  const r = await fetch(u);
+  const body = await r.json();
+  if (!r.ok || body.error) throw new Error(body.error?.message || `Falha na Graph API (${r.status})`);
+  return body;
+}
+
+function redirectError(reason: string) {
+  return Response.redirect(FRONTEND + "?instagram_error=" + encodeURIComponent(reason), 302);
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const url = new URL(req.url);
+  const action = url.searchParams.get("action") ||
+    (url.searchParams.has("code") || url.searchParams.has("error") ? "callback" : "status");
+  const supabase = db();
+
+  try {
+    if (action === "connect") {
+      const state = crypto.randomUUID() + crypto.randomUUID();
+      const { error } = await supabase.from("instagram_oauth_states").insert({
+        state, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
+      if (error) throw error;
+      const auth = new URL(`https://www.facebook.com/${API_VERSION}/dialog/oauth`);
+      auth.searchParams.set("client_id", APP_ID);
+      auth.searchParams.set("redirect_uri", REDIRECT_URI);
+      auth.searchParams.set("response_type", "code");
+      auth.searchParams.set("scope", SCOPES.join(","));
+      auth.searchParams.set("state", state);
+      auth.searchParams.set("auth_type", "rerequest");
+      return Response.redirect(auth.toString(), 302);
+    }
+
+    if (action === "callback") {
+      const err = url.searchParams.get("error_description") || url.searchParams.get("error");
+      if (err) return redirectError(err);
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      if (!code || !state) return redirectError("missing_code_or_state");
+
+      const { data: pending } = await supabase.from("instagram_oauth_states")
+        .select("state,expires_at").eq("state", state).maybeSingle();
+      if (!pending || new Date(pending.expires_at).getTime() < Date.now()) {
+        return redirectError("invalid_or_expired_state");
+      }
+      await supabase.from("instagram_oauth_states").delete().eq("state", state);
+
+      const secret = Deno.env.get("META_APP_SECRET");
+      if (!secret) return redirectError("server_missing_META_APP_SECRET");
+
+      const shortUrl = new URL(`${GRAPH}/oauth/access_token`);
+      shortUrl.searchParams.set("client_id", APP_ID);
+      shortUrl.searchParams.set("client_secret", secret);
+      shortUrl.searchParams.set("redirect_uri", REDIRECT_URI);
+      shortUrl.searchParams.set("code", code);
+      const shortResponse = await fetch(shortUrl);
+      const shortBody = await shortResponse.json();
+      if (!shortResponse.ok || shortBody.error || !shortBody.access_token) {
+        throw new Error(shortBody.error?.message || "Não foi possível trocar o código do Facebook por token.");
+      }
+
+      const longUrl = new URL(`${GRAPH}/oauth/access_token`);
+      longUrl.searchParams.set("grant_type", "fb_exchange_token");
+      longUrl.searchParams.set("client_id", APP_ID);
+      longUrl.searchParams.set("client_secret", secret);
+      longUrl.searchParams.set("fb_exchange_token", shortBody.access_token);
+      const longResponse = await fetch(longUrl);
+      const longBody = await longResponse.json();
+      if (!longResponse.ok || longBody.error || !longBody.access_token) {
+        throw new Error(longBody.error?.message || "Não foi possível prolongar o token do Facebook.");
+      }
+      const userToken = String(longBody.access_token);
+
+      const pages = await graph("me/accounts", userToken, {
+        fields: "id,name,access_token,tasks,instagram_business_account{id,username}",
+        limit: "100",
+      });
+      const candidates = (pages.data || []).filter((p: any) => p.instagram_business_account?.id);
+      const selected = candidates.find((p: any) =>
+        String(p.instagram_business_account.username || "").replace(/^@/, "").toLowerCase() === TARGET_USERNAME
+      );
+      if (!selected) {
+        const names = candidates.map((p: any) => p.instagram_business_account?.username).filter(Boolean);
+        throw new Error(names.length
+          ? `A autorização encontrou outras contas do Instagram (${names.join(", ")}), mas não encontrou @${TARGET_USERNAME}. Confira se a Página autorizada é a que está ligada ao perfil correto.`
+          : "Nenhuma Página com conta profissional do Instagram vinculada foi encontrada. Confira se você autorizou o Facebook que administra a Página ligada ao @universo__ai.");
+      }
+      if (!selected.access_token) throw new Error("O Facebook não forneceu o token de acesso da Página.");
+
+      const igId = String(selected.instagram_business_account.id);
+      const igUsername = String(selected.instagram_business_account.username || TARGET_USERNAME);
+      const pageToken = String(selected.access_token);
+      const profile = await graph(igId, pageToken, { fields: "id,username,followers_count" });
+
+      const { error: saveError } = await supabase.from("instagram_connections").upsert({
+        instagram_user_id: igId,
+        username: String(profile.username || igUsername),
+        access_token: pageToken,
+        token_expires_at: null,
+        scopes: SCOPES,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "instagram_user_id" });
+      if (saveError) throw saveError;
+      return Response.redirect(FRONTEND + "?instagram=connected", 302);
+    }
+
+    const { data: connection, error: connectionError } = await supabase.from("instagram_connections")
+      .select("instagram_user_id,username,access_token,token_expires_at")
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (connectionError) throw connectionError;
+
+    if (action === "status") {
+      if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] });
+      const { data } = await supabase.from("instagram_insights_daily")
+        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .eq("instagram_user_id", connection.instagram_user_id)
+        .order("metric_date", { ascending: true }).limit(45);
+      return json({ connected: true, username: connection.username, metrics: data || [], syncedAt: data?.at(-1)?.synced_at || null });
+    }
+
+    if (action === "sync") {
+      if (!connection) return json({ connected: false, error: "Conecte o Instagram primeiro." }, 400);
+      const { data: cached } = await supabase.from("instagram_insights_daily")
+        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .eq("instagram_user_id", connection.instagram_user_id)
+        .order("metric_date", { ascending: true }).limit(45);
+      const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
+      if (Date.now() - lastSync < 15 * 60 * 1000) {
+        return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true });
+      }
+
+      const profile = await graph(connection.instagram_user_id, connection.access_token, {
+        fields: "id,username,followers_count",
+      });
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const sinceDate = new Date(now.getTime() - 29 * 86400000);
+      const since = String(Math.floor(sinceDate.getTime() / 1000));
+      const until = String(Math.floor(now.getTime() / 1000));
+      let insights: any = { data: [] };
+      try {
+        insights = await graph(connection.instagram_user_id + "/insights", connection.access_token, {
+          metric: "views,reach,profile_views",
+          period: "day",
+          since,
+          until,
+        });
+      } catch (e) {
+        console.error("Instagram insights request failed:", e instanceof Error ? e.message : e);
+      }
+
+      const byDate = new Map<string, any>();
+      for (const metric of insights.data || []) {
+        for (const value of metric.values || []) {
+          const date = String(value.end_time || "").slice(0, 10);
+          if (date) byDate.set(date, { ...(byDate.get(date) || {}), [metric.name]: value.value });
+        }
+      }
+      byDate.set(today, { ...(byDate.get(today) || {}), followers_count: profile.followers_count });
+      const rows = [...byDate.entries()].map(([metric_date, values]) => ({
+        instagram_user_id: connection.instagram_user_id,
+        metric_date,
+        followers_count: values.followers_count ?? profile.followers_count ?? null,
+        views: values.views ?? null,
+        reach: values.reach ?? null,
+        profile_views: values.profile_views ?? null,
+        raw: values,
+        synced_at: new Date().toISOString(),
+      }));
+      if (rows.length) {
+        const { error } = await supabase.from("instagram_insights_daily")
+          .upsert(rows, { onConflict: "instagram_user_id,metric_date" });
+        if (error) throw error;
+      }
+      await supabase.from("instagram_connections")
+        .update({ username: profile.username || connection.username, updated_at: new Date().toISOString() })
+        .eq("instagram_user_id", connection.instagram_user_id);
+      const { data } = await supabase.from("instagram_insights_daily")
+        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .eq("instagram_user_id", connection.instagram_user_id)
+        .order("metric_date", { ascending: true }).limit(45);
+      return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() });
+    }
+
+    return json({ error: "Ação inválida." }, 404);
+  } catch (e) {
+    console.error("instagram-insights error:", e instanceof Error ? e.message : e);
+    return json({ error: e instanceof Error ? e.message : "Erro inesperado" }, 500);
+  }
+});
