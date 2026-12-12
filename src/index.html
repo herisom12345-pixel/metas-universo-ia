@@ -20,8 +20,8 @@
 <div class="statusline"><span class="status warn" id="connectionStatus">Verificando Instagram…</span><span class="sub" id="updatedAt">Aguardando sincronização</span></div>
 <section class="summary" style="margin-top:14px"><div class="mini"><small>Seguidores atuais</small><strong id="followersNow">—</strong></div><div class="mini"><small>Visualizações no mês atual</small><strong id="viewsNow">—</strong></div><div class="mini"><small>Dias registrados</small><strong id="daysCount">0</strong></div></section>
 <div class="actions"><button class="btn primary" id="syncBtn" onclick="syncNow(true)">↻ Atualizar agora</button><button class="btn" id="installBtn" onclick="installPWA()">⇩ Instalar aplicativo</button><button class="btn" id="connectBtn" onclick="connectInstagram()">Conectar Instagram</button></div>
-<nav class="tabs" aria-label="Seções do painel"><button class="tab active" data-tab="charts" onclick="showTab('charts')">◈ Gráficos</button><button class="tab" data-tab="tables" onclick="showTab('tables')">▤ Tabelas</button></nav>
-<section id="chartsTab">
+<nav class="tabs" aria-label="Seções do painel"><button class="tab active" data-tab="tables" onclick="showTab('tables')">▤ Tabelas</button><button class="tab" data-tab="charts" onclick="showTab('charts')">◈ Dashboards</button></nav>
+<section id="chartsTab" hidden>
 <div class="section"><h2>Evolução por período</h2><span class="hint">Resultado real comparado à meta</span></div>
 <div class="chart-grid">
 <section class="panel chart-panel"><div class="chart-head"><div><h3>Seguidores · meta semanal</h3><div class="sub">Objetivo: +10 seguidores por semana</div></div><span class="chart-tag">SEMANAL</span></div><div id="followersWeekChart" class="chart-wrap"></div></section>
@@ -39,7 +39,7 @@
 <div class="section"><h2>Projeção de crescimento</h2><span class="hint">Simulação com base nas metas definidas</span></div>
 <section class="panel projection"><div class="projection-top"><div><h3>Até quando quer projetar?</h3><p class="sub">Escolha uma data futura para estimar o crescimento se o ritmo das metas for mantido.</p></div><label class="date-field">Data final<input type="date" id="projectionDate" onchange="renderProjection()"></label></div><div class="projection-results"><div class="projection-card"><span>Seguidores estimados</span><strong id="projectedFollowers">—</strong><small id="followersProjectionDetail">Informe uma data</small></div><div class="projection-card"><span>Novos seguidores</span><strong id="projectedGain">—</strong><small>Estimativa pelo ritmo das metas</small></div><div class="projection-card"><span>Visualizações estimadas</span><strong id="projectedViews">—</strong><small id="viewsProjectionDetail">Projeção proporcional</small></div></div><p class="projection-note" id="projectionNote">A projeção será calculada a partir do total atual e da meta mensal. Não é uma previsão garantida.</p></section>
 </section>
-<section id="tablesTab" hidden>
+<section id="tablesTab">
 <div class="section"><h2>Seguidores · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyFollowersTable"></section>
 <div class="section"><h2>Visualizações · semanal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="weeklyViewsTable"></section>
 <div class="section"><h2>Seguidores · mensal</h2><span class="hint">Resultado real e esperado até hoje</span></div><section class="panel" id="monthlyFollowersTable"></section>
