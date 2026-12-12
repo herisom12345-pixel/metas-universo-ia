@@ -138,7 +138,7 @@ Deno.serve(async (req: Request) => {
       const { data } = await supabase.from("instagram_insights_daily")
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
-        .order("metric_date", { ascending: true }).limit(45);
+        .order("metric_date", { ascending: true }).limit(1000);
       return json({ connected: true, username: connection.username, metrics: data || [], syncedAt: data?.at(-1)?.synced_at || null });
     }
 
@@ -147,7 +147,7 @@ Deno.serve(async (req: Request) => {
       const { data: cached } = await supabase.from("instagram_insights_daily")
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
-        .order("metric_date", { ascending: true }).limit(45);
+        .order("metric_date", { ascending: true }).limit(1000);
       const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
       if (Date.now() - lastSync < 15 * 60 * 1000) {
         return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true });
@@ -213,7 +213,7 @@ Deno.serve(async (req: Request) => {
       const { data } = await supabase.from("instagram_insights_daily")
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
-        .order("metric_date", { ascending: true }).limit(45);
+        .order("metric_date", { ascending: true }).limit(1000);
       return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() });
     }
 
