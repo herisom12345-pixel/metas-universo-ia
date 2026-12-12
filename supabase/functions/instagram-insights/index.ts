@@ -149,7 +149,7 @@ Deno.serve(async (req: Request) => {
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(1000);
       const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
-      if (Date.now() - lastSync < 15 * 60 * 1000) {
+      if (url.searchParams.get("force") !== "1" && Date.now() - lastSync < 15 * 60 * 1000) {
         return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true });
       }
 
