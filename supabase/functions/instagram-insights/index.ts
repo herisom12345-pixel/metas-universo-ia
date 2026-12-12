@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
     if (action === "status") {
       if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] });
       const { data } = await supabase.from("instagram_insights_daily")
-        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(45);
       return json({ connected: true, username: connection.username, metrics: data || [], syncedAt: data?.at(-1)?.synced_at || null });
@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
     if (action === "sync") {
       if (!connection) return json({ connected: false, error: "Conecte o Instagram primeiro." }, 400);
       const { data: cached } = await supabase.from("instagram_insights_daily")
-        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(45);
       const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
@@ -158,39 +158,50 @@ Deno.serve(async (req: Request) => {
       });
       const now = new Date();
       const today = now.toISOString().slice(0, 10);
-      const sinceDate = new Date(now.getTime() - 29 * 86400000);
-      const since = String(Math.floor(sinceDate.getTime() / 1000));
       const until = String(Math.floor(now.getTime() / 1000));
-      let insights: any = { data: [] };
-      try {
-        insights = await graph(connection.instagram_user_id + "/insights", connection.access_token, {
-          metric: "views,reach,profile_views",
-          period: "day",
-          since,
-          until,
-        });
-      } catch (e) {
-        console.error("Instagram insights request failed:", e instanceof Error ? e.message : e);
-      }
+      const weekStart = new Date(now);
+      weekStart.setUTCHours(0, 0, 0, 0);
+      weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      const weekSince = String(Math.floor(weekStart.getTime() / 1000));
+      const monthSince = String(Math.floor(monthStart.getTime() / 1000));
 
-      const byDate = new Map<string, any>();
-      for (const metric of insights.data || []) {
-        for (const value of metric.values || []) {
-          const date = String(value.end_time || "").slice(0, 10);
-          if (date) byDate.set(date, { ...(byDate.get(date) || {}), [metric.name]: value.value });
-        }
-      }
-      byDate.set(today, { ...(byDate.get(today) || {}), followers_count: profile.followers_count });
-      const rows = [...byDate.entries()].map(([metric_date, values]) => ({
+      // Meta exige metric_type=total_value para views. Consultamos o total
+      // da semana e do mês separadamente para alimentar as duas metas.
+      const [weekInsights, monthInsights] = await Promise.all([
+        graph(connection.instagram_user_id + "/insights", connection.access_token, {
+          metric: "views",
+          period: "day",
+          metric_type: "total_value",
+          since: weekSince,
+          until,
+        }),
+        graph(connection.instagram_user_id + "/insights", connection.access_token, {
+          metric: "views",
+          period: "day",
+          metric_type: "total_value",
+          since: monthSince,
+          until,
+        }),
+      ]);
+      const readTotal = (result: any, name: string) => {
+        const metric = (result.data || []).find((item: any) => item.name === name);
+        const value = metric?.total_value?.value ?? metric?.total_value ??
+          metric?.values?.[0]?.value ?? metric?.value ?? null;
+        return value === null || value === undefined ? null : Number(value);
+      };
+      const viewsWeek = readTotal(weekInsights, "views");
+      const viewsMonth = readTotal(monthInsights, "views");
+      const rows = [{
         instagram_user_id: connection.instagram_user_id,
-        metric_date,
-        followers_count: values.followers_count ?? profile.followers_count ?? null,
-        views: values.views ?? null,
-        reach: values.reach ?? null,
-        profile_views: values.profile_views ?? null,
-        raw: values,
+        metric_date: today,
+        followers_count: profile.followers_count ?? null,
+        views: viewsMonth,
+        reach: null,
+        profile_views: null,
+        raw: { views_week: viewsWeek, views_month: viewsMonth },
         synced_at: new Date().toISOString(),
-      }));
+      }];
       if (rows.length) {
         const { error } = await supabase.from("instagram_insights_daily")
           .upsert(rows, { onConflict: "instagram_user_id,metric_date" });
@@ -200,7 +211,7 @@ Deno.serve(async (req: Request) => {
         .update({ username: profile.username || connection.username, updated_at: new Date().toISOString() })
         .eq("instagram_user_id", connection.instagram_user_id);
       const { data } = await supabase.from("instagram_insights_daily")
-        .select("metric_date,followers_count,views,reach,profile_views,synced_at")
+        .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(45);
       return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() });
