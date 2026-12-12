@@ -72,6 +72,20 @@ function simpleChart(periods,metric,goal,color,label){
 }
 function compact(n){n=Number(n||0);return n>=1000?(n/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":fmt(Math.round(n));}
 function periodLabel(p){return shortDate(p.start);}
+function dailyProgressChart(kind,metric,goal,color,label){
+ const latest=metrics.length?parseDate(metrics[metrics.length-1].metric_date):new Date();
+ const start=kind==="week"?monday(latest):new Date(latest.getFullYear(),latest.getMonth(),1,12);
+ const rows=metrics.filter(r=>parseDate(r.metric_date)>=start&&parseDate(r.metric_date)<=latest).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ if(!rows.length)return '<div class="chart-empty">Aguardando os registros diários deste período.</div>';
+ const baseline=Number(rows[0].followers_count||0),days=kind==="week"?7:new Date(latest.getFullYear(),latest.getMonth()+1,0).getDate();
+ const values=rows.map((r,i)=>({date:parseDate(r.metric_date),value:metric==="followers"?Math.max(0,Number(r.followers_count||0)-baseline):Number(kind==="week"?(r.raw?.views_week??0):(r.raw?.views_month??r.views??0)),target:goal*(Math.min(days,Math.max(1,Math.floor((parseDate(r.metric_date)-start)/86400000)+1))/days)}));
+ const W=760,H=225,L=48,R=18,T=25,B=44,pw=W-L-R,ph=H-T-B,slot=pw/values.length,max=Math.max(goal,...values.map(v=>v.value),1)*1.12,y=v=>T+ph-v/max*ph,bar=Math.max(7,Math.min(32,slot*.42));let out="",targetPoints=[];
+ for(let k=0;k<=4;k++){const yy=T+ph*k/4,v=max*(1-k/4);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#303550" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end" fill="#939bb9" font-size="10">'+compact(v)+'</text>';}
+ values.forEach((v,i)=>{const x=L+slot*i+slot/2,yy=y(v.value),hh=T+ph-yy;out+='<rect x="'+(x-bar/2)+'" y="'+yy+'" width="'+bar+'" height="'+Math.max(2,hh)+'" rx="4" fill="'+color+'"><title>'+fullDate(v.date)+': '+fmt(v.value)+' '+label+'</title></rect>';if(values.length<=12||i%Math.ceil(values.length/10)===0||i===values.length-1)out+='<text x="'+x+'" y="'+Math.max(15,yy-6)+'" text-anchor="middle" fill="#f5f6ff" font-size="9" font-weight="750">'+compact(v.value)+'</text>';targetPoints.push(x+","+y(v.target));if(values.length<=10||i%Math.ceil(values.length/8)===0||i===values.length-1)out+='<text x="'+x+'" y="'+(H-17)+'" text-anchor="middle" fill="#a4abc5" font-size="9">'+shortDate(v.date)+'</text>';});
+ out+='<polyline points="'+targetPoints.join(" ")+'" fill="none" stroke="#ffc879" stroke-width="2.5" stroke-dasharray="6 4"/>';
+ const current=values[values.length-1];out+='<text x="'+(W-R)+'" y="13" text-anchor="end" fill="#ffc879" font-size="10">Ritmo esperado: '+compact(current.target)+' / '+compact(goal)+'</text>';
+ return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolução diária de '+label+' comparada com ritmo da meta">'+out+'</svg><div class="chart-legend"><span><i class="legend-dot" style="background:'+color+'"></i>Resultado acumulado</span><span><i class="legend-dot" style="background:#ffc879"></i>Ritmo necessário para a meta</span></div>';
+}
 function continuousChart(periods,metric,goal,color,label){return simpleChart(periods,metric,goal,color,label);}
 function periodTable(periods,kind){
  if(!periods.length)return '<div class="empty">Ainda não há períodos registrados.</div>';
@@ -88,10 +102,10 @@ function render(){
  document.getElementById("followersNow").textContent=last?fmt(last.followers_count):"—";
  document.getElementById("viewsNow").textContent=last?.raw?.views_month!=null?fmt(last.raw.views_month):"—";
  document.getElementById("daysCount").textContent=fmt(metrics.length);
- document.getElementById("followersWeekChart").innerHTML=simpleChart(weeks,"followers",GOALS.week.followers,"#8f7cff","seguidores");
- document.getElementById("followersMonthChart").innerHTML=simpleChart(months,"followers",GOALS.month.followers,"#b17cff","seguidores");
- document.getElementById("viewsWeekChart").innerHTML=simpleChart(weeks,"views",GOALS.week.views,"#59cfe0","visualizações");
- document.getElementById("viewsMonthChart").innerHTML=simpleChart(months,"views",GOALS.month.views,"#59cfe0","visualizações");
+ document.getElementById("followersWeekChart").innerHTML=dailyProgressChart("week","followers",GOALS.week.followers,"#8f7cff","seguidores");
+ document.getElementById("followersMonthChart").innerHTML=dailyProgressChart("month","followers",GOALS.month.followers,"#b17cff","seguidores");
+ document.getElementById("viewsWeekChart").innerHTML=dailyProgressChart("week","views",GOALS.week.views,"#59cfe0","visualizações");
+ document.getElementById("viewsMonthChart").innerHTML=dailyProgressChart("month","views",GOALS.month.views,"#59cfe0","visualizações");
  document.getElementById("followersContinuousWeek").innerHTML=continuousChart(weeks,"followers",GOALS.week.followers,"#8f7cff","seguidores");
  document.getElementById("followersContinuousMonth").innerHTML=continuousChart(months,"followers",GOALS.month.followers,"#b17cff","seguidores");
  document.getElementById("viewsContinuousWeek").innerHTML=continuousChart(weeks,"views",GOALS.week.views,"#59cfe0","visualizações");
