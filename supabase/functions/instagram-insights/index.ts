@@ -8,14 +8,14 @@ const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/inst
 const FRONTEND = "https://metas-universo-ia.vercel.app";
 const TARGET_USERNAME = "universo___ai";
 const SCOPES = ["instagram_basic", "instagram_manage_insights", "instagram_content_publish", "pages_show_list", "pages_read_engagement"];
-const PREVIEW = "https://metas-universo-nhrl8dc2f-herrisons-projects.vercel.app";
+const PREVIEW_ORIGIN = /^https:\/\/metas-universo-[a-z0-9-]+-herrisons-projects\.vercel\.app$/;
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (data: unknown, status = 200, origin = FRONTEND) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  status, headers: { ...cors, "Access-Control-Allow-Origin": PREVIEW_ORIGIN.test(origin) ? origin : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
