@@ -353,8 +353,20 @@ function postsPeriodTable(periods,kind){
  return '<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Período</th><th>Postagens realizadas</th><th>Esperado até hoje</th><th>Meta total</th><th>% da meta</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function renderPostsTables(){
- const todayKey=dateKey(new Date());const daily=metrics.filter(r=>r.metric_date>=todayKey&&r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).slice().reverse();
- document.getElementById("dailyPostsTable").innerHTML=daily.length?'<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Data</th><th>Postagens</th><th>Meta diária</th><th>% da meta</th><th>Status</th></tr></thead><tbody>'+daily.map(r=>{const n=Number(r.raw.posts_today||0),percent=pct(n,GOALS.daily.posts);return '<tr><td data-label="Data">'+fullDate(parseDate(r.metric_date))+'</td><td class="table-result" data-label="Postagens">'+fmt(n)+'</td><td data-label="Meta diária">3</td><td data-label="% da meta">'+percent+'%</td><td data-label="Status">'+(n>=3?'<span class="table-status done">Atingida</span>':'<span class="table-status pending">Não atingida</span>')+'</td></tr>';}).join("")+'</tbody></table></div>':'<div class="empty">Aguardando a primeira sincronização automática das postagens.</div>';
+ const today=new Date();today.setHours(0,0,0,0);
+ const firstDay=new Date(today);firstDay.setDate(firstDay.getDate()-6);
+ const startKey=dateKey(firstDay),endKey=dateKey(today);
+ const measured=new Map(metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey&&r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).map(r=>[r.metric_date,r]));
+ const days=[];
+ for(let cursor=new Date(firstDay);cursor<=today;cursor.setDate(cursor.getDate()+1)){
+  const key=dateKey(cursor),row=measured.get(key);
+  days.push({key,date:new Date(cursor),row});
+ }
+ document.getElementById("dailyPostsTable").innerHTML=days.length?'<div class="data-table-wrap"><table class="history period-table"><thead><tr><th>Data</th><th>Postagens no Feed</th><th>Meta diária</th><th>% da meta</th><th>Status da sincronização</th></tr></thead><tbody>'+days.slice().reverse().map(day=>{
+  if(!day.row)return '<tr><td data-label="Data">'+fullDate(day.date)+'</td><td data-label="Postagens">—</td><td data-label="Meta diária">3</td><td data-label="% da meta">—</td><td data-label="Status"><span class="table-status pending">Sem registro</span></td></tr>';
+  const n=Number(day.row.raw.posts_today||0),percent=pct(n,GOALS.daily.posts);
+  return '<tr><td data-label="Data">'+fullDate(parseDate(day.key))+'</td><td class="table-result" data-label="Postagens no Feed">'+fmt(n)+'</td><td data-label="Meta diária">3</td><td data-label="% da meta">'+percent+'%</td><td data-label="Status da sincronização"><span class="table-status '+(n>=3?'done':'pending')+'">'+(n>=3?'Meta atingida':'Sincronizado')+'</span></td></tr>';
+ }).join("")+'</tbody></table></div>':'<div class="empty">Aguardando a primeira sincronização automática das postagens.</div>';
  document.getElementById("weeklyPostsTable").innerHTML=postsPeriodTable(postPeriods("week"),"week");
  document.getElementById("monthlyPostsTable").innerHTML=postsPeriodTable(postPeriods("month"),"month");
 }
