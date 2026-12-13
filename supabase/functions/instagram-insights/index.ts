@@ -8,13 +8,14 @@ const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/inst
 const FRONTEND = "https://metas-universo-ia.vercel.app";
 const TARGET_USERNAME = "universo___ai";
 const SCOPES = ["instagram_basic", "instagram_manage_insights", "instagram_content_publish", "pages_show_list", "pages_read_engagement"];
+const PREVIEW = "https://metas-universo-nhrl8dc2f-herrisons-projects.vercel.app";
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+const json = (data: unknown, status = 200, origin = FRONTEND) => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -32,7 +33,8 @@ function redirectError(reason: string) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const origin = req.headers.get("origin") || FRONTEND;
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND } });
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ||
     (url.searchParams.has("code") || url.searchParams.has("error") ? "callback" : "status");
@@ -134,16 +136,16 @@ Deno.serve(async (req: Request) => {
     if (connectionError) throw connectionError;
 
     if (action === "status") {
-      if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] });
+      if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] }, 200, origin);
       const { data } = await supabase.from("instagram_insights_daily")
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(1000);
-      return json({ connected: true, username: connection.username, metrics: data || [], syncedAt: data?.at(-1)?.synced_at || null });
+      return json({ connected: true, username: connection.username, metrics: data || [], syncedAt: data?.at(-1)?.synced_at || null }, 200, origin);
     }
 
     if (action === "sync") {
-      if (!connection) return json({ connected: false, error: "Conecte o Instagram primeiro." }, 400);
+      if (!connection) return json({ connected: false, error: "Conecte o Instagram primeiro." }, 400, origin);
       const { data: cached } = await supabase.from("instagram_insights_daily")
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
@@ -151,7 +153,7 @@ Deno.serve(async (req: Request) => {
       const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
       const hasMediaRankings = Array.isArray(cached?.at(-1)?.raw?.media_rankings);
       if (url.searchParams.get("force") !== "1" && hasMediaRankings && Date.now() - lastSync < 15 * 60 * 1000) {
-        return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true });
+        return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true }, 200, origin);
       }
 
       const profile = await graph(connection.instagram_user_id, connection.access_token, {
@@ -265,12 +267,12 @@ Deno.serve(async (req: Request) => {
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(1000);
-      return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() });
+      return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() }, 200, origin);
     }
 
-    return json({ error: "Ação inválida." }, 404);
+    return json({ error: "Ação inválida." }, 404, origin);
   } catch (e) {
     console.error("instagram-insights error:", e instanceof Error ? e.message : e);
-    return json({ error: e instanceof Error ? e.message : "Erro inesperado" }, 500);
+    return json({ error: e instanceof Error ? e.message : "Erro inesperado" }, 500, origin);
   }
 });
