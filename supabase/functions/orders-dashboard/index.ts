@@ -1,0 +1,97 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const FRONTEND = "https://metas-universo-ia.vercel.app";
+const cors = {
+  "Access-Control-Allow-Origin": FRONTEND,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+function localDate(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "GET") return json({ error: "Método não permitido." }, 405);
+
+  try {
+    const supabase = db();
+    const today = localDate(new Date());
+    const { data: orders, error: ordersError } = await supabase
+      .from("publication_orders")
+      .select("id,order_number,source_status,download_status,feed_status,story_status,feed_published_at,story_published_at")
+      .order("order_number", { ascending: true, nullsFirst: false })
+      .limit(2000);
+    if (ordersError) throw ordersError;
+
+    const approved = (orders || []).filter((row: any) => row.source_status === "approved");
+    const pendingDownload = approved.filter((row: any) => row.download_status === "not_downloaded").length;
+    const downloaded = approved.filter((row: any) => row.download_status === "downloaded").length;
+    const published = approved.filter((row: any) => row.feed_status === "published" && row.story_status === "published").length;
+    const failed = approved.filter((row: any) => row.feed_status === "failed" || row.story_status === "failed").length;
+    const completedToday = approved.filter((row: any) =>
+      row.feed_status === "published" && row.story_status === "published" &&
+      row.feed_published_at && row.story_published_at &&
+      localDate(new Date(row.feed_published_at)) === today &&
+      localDate(new Date(row.story_published_at)) === today
+    ).length;
+
+    const { data: todayTarget, error: todayError } = await supabase
+      .from("publication_daily_targets").select("*").eq("target_date", today).maybeSingle();
+    if (todayError) throw todayError;
+    let carryIn = Number(todayTarget?.carry_in || 0);
+    if (!todayTarget) {
+      const { data: previous, error: previousError } = await supabase
+        .from("publication_daily_targets").select("carry_out")
+        .lt("target_date", today).order("target_date", { ascending: false }).limit(1).maybeSingle();
+      if (previousError) throw previousError;
+      carryIn = Number(previous?.carry_out || 0);
+    }
+    const baseTarget = Number(todayTarget?.base_target ?? 3);
+    const targetTotal = Number(todayTarget?.target_total ?? (baseTarget + carryIn));
+    const remainingToday = Math.max(0, targetTotal - completedToday);
+
+    const { data: history, error: historyError } = await supabase
+      .from("publication_daily_targets").select("target_date,carry_out,completed_count")
+      .order("target_date", { ascending: false }).limit(14);
+    if (historyError) throw historyError;
+
+    return json({
+      source_connected: approved.length > 0,
+      today,
+      pending_download: pendingDownload,
+      downloaded,
+      published_total: published,
+      failed,
+      target_base: baseTarget,
+      carry_in: carryIn,
+      target_total: targetTotal,
+      completed_today: completedToday,
+      remaining_today: remainingToday,
+      stock_history: (history || []).reverse().map((row: any) => ({
+        label: String(row.target_date).slice(5),
+        count: Number(row.carry_out || 0),
+      })),
+      queue: approved.slice(0, 30).map((row: any) => ({
+        order_number: row.order_number,
+        download_status: row.download_status,
+        feed_status: row.feed_status,
+        story_status: row.story_status,
+      })),
+      source_updated_at: null,
+    });
+  } catch (error) {
+    console.error("orders-dashboard error:", error);
+    return json({ error: error instanceof Error ? error.message : "Erro inesperado." }, 500);
+  }
+});
