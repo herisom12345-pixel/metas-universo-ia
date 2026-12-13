@@ -256,7 +256,7 @@ function dailyPostsChart(){
 let heatmapMonth="";
 function renderHeatmaps(){
  const selector=document.getElementById("heatmapMonth");if(!selector)return;
- const monthKeys=[...new Set(metrics.map(r=>String(r.metric_date||"").slice(0,7)).filter(x=>/^\\d{4}-\\d{2}$/.test(x)))].sort();
+ const monthKeys=[...new Set(metrics.map(r=>String(r.metric_date||"").slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort();
  const current=dateKey(new Date()).slice(0,7);
  if(!monthKeys.includes(current))monthKeys.push(current);
  monthKeys.sort();
