@@ -125,8 +125,18 @@ Deno.serve(async (req: Request) => {
       .order("snapshot_date", { ascending: false }).limit(14);
     if (historyError) throw historyError;
 
+    const { data: instagramConnection, error: instagramConnectionError } = await supabase
+      .from("instagram_connections").select("username,scopes")
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (instagramConnectionError) throw instagramConnectionError;
+    const grantedScopes = Array.isArray(instagramConnection?.scopes) ? instagramConnection.scopes : [];
+    const publishPermission = grantedScopes.includes("instagram_content_publish");
+
     return json({
       source_connected: true,
+      instagram_connected: Boolean(instagramConnection),
+      instagram_username: instagramConnection?.username || null,
+      publish_permission: publishPermission,
       source_order_count: approved.length,
       source_updated_at: new Date().toISOString(),
       no_orders: availableForPublication === 0,
