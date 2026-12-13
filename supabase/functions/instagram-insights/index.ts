@@ -34,7 +34,7 @@ function redirectError(reason: string) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") || FRONTEND;
-  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Origin": PREVIEW_ORIGIN.test(origin) ? origin : FRONTEND } });
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ||
     (url.searchParams.has("code") || url.searchParams.has("error") ? "callback" : "status");
