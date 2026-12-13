@@ -2,14 +2,14 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const FRONTEND = "https://metas-universo-ia.vercel.app";
-const PREVIEW = "https://metas-universo-nhrl8dc2f-herrisons-projects.vercel.app";
+const PREVIEW_ORIGIN = /^https:\/\/metas-universo-[a-z0-9-]+-herrisons-projects\.vercel\.app$/;
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
 const json = (data: unknown, status = 200, origin = FRONTEND) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  status, headers: { ...cors, "Access-Control-Allow-Origin": PREVIEW_ORIGIN.test(origin) ? origin : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
