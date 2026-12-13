@@ -88,6 +88,9 @@ Deno.serve(async (req: Request) => {
     const failed = approved.filter((row: any) =>
       row.feed_status === "failed" || row.story_status === "failed"
     ).length;
+    const availableForPublication = approved.filter((row: any) =>
+      row.feed_status !== "published" || row.story_status !== "published"
+    ).length;
     const { error: stockUpsertError } = await supabase.from("publication_stock_history").upsert({
       snapshot_date: today,
       pending_download: pendingDownload,
@@ -127,7 +130,7 @@ Deno.serve(async (req: Request) => {
       source_connected: true,
       source_order_count: approved.length,
       source_updated_at: new Date().toISOString(),
-      no_orders: approved.length === 0,
+      no_orders: availableForPublication === 0,\n      available_for_publication: availableForPublication,
       pending_download: pendingDownload,
       downloaded,
       published_total: published,
@@ -137,7 +140,7 @@ Deno.serve(async (req: Request) => {
       target_total: targetTotal,
       completed_today: completedToday,
       remaining_today: remainingToday,
-      low_stock: pendingDownload > 0 && pendingDownload <= 3,
+      low_stock: availableForPublication > 0 && availableForPublication <= 3,
       stock_history: (history || []).reverse().map((row: any) => ({
         label: String(row.snapshot_date).slice(5),
         count: Number(row.pending_download || 0),
