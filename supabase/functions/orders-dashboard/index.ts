@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: orders, error: ordersError } = await supabase
       .from("publication_orders")
-      .select("id,source_order_id,order_number,source_status,download_status,feed_status,feed_published_at,metadata")
+      .select("id,source_order_id,order_number,source_status,download_status,feed_status,feed_published_at,imported_at,metadata")
       .eq("source_status", "approved")
       .order("order_number", { ascending: true, nullsFirst: false })
       .limit(2000);
@@ -100,24 +100,62 @@ Deno.serve(async (req: Request) => {
     }, { onConflict: "snapshot_date" });
     if (stockUpsertError) throw stockUpsertError;
 
-    const completedToday = approved.filter((row: any) =>
-      row.feed_status === "published" && row.feed_published_at &&
-      localDate(new Date(row.feed_published_at)) === today
-    ).length;
-
-    const { data: todayTarget, error: todayError } = await supabase
-      .from("publication_daily_targets").select("*").eq("target_date", today).maybeSingle();
-    if (todayError) throw todayError;
-    let carryIn = Number(todayTarget?.carry_in || 0);
-    if (!todayTarget) {
-      const { data: previous, error: previousError } = await supabase
-        .from("publication_daily_targets").select("carry_out")
-        .lt("target_date", today).order("target_date", { ascending: false }).limit(1).maybeSingle();
-      if (previousError) throw previousError;
-      carryIn = Number(previous?.carry_out || 0);
+    // Recalcula o saldo desde a primeira importação de ordens. Assim, dias
+    // sem publicações acumulam a meta de 3 e não reiniciam a cota no dia seguinte.
+    // Só contam publicações confirmadas pelo Instagram (feed_status=published).
+    const firstImported = approved
+      .map((row: any) => row.imported_at ? localDate(new Date(row.imported_at)) : null)
+      .filter((value: string | null): value is string => Boolean(value))
+      .sort()[0] || today;
+    const publishedByDate = new Map<string, number>();
+    for (const row of approved as any[]) {
+      if (row.feed_status !== "published" || !row.feed_published_at) continue;
+      const key = localDate(new Date(row.feed_published_at));
+      publishedByDate.set(key, (publishedByDate.get(key) || 0) + 1);
     }
-    const baseTarget = Number(todayTarget?.base_target ?? 3);
-    const targetTotal = Number(todayTarget?.target_total ?? (baseTarget + carryIn));
+    const addDay = (key: string) => {
+      const date = new Date(key + "T12:00:00Z");
+      date.setUTCDate(date.getUTCDate() + 1);
+      return date.toISOString().slice(0, 10);
+    };
+    const dailyTargets: any[] = [];
+    let carry = 0;
+    let baseTarget = 3;
+    let targetTotal = 3;
+    let completedToday = 0;
+    let carryIn = 0;
+    for (let day = firstImported; day <= today; day = addDay(day)) {
+      const completed = publishedByDate.get(day) || 0;
+      const target = 3 + carry;
+      const carryOut = Math.max(0, target - completed);
+      dailyTargets.push({
+        target_date: day,
+        base_target: 3,
+        carry_in: carry,
+        target_total: target,
+        completed_count: completed,
+        carry_out: carryOut,
+        updated_at: new Date().toISOString(),
+      });
+      if (day === today) {
+        baseTarget = 3;
+        carryIn = carry;
+        targetTotal = target;
+        completedToday = completed;
+      }
+      carry = carryOut;
+    }
+    if (!dailyTargets.length) {
+      dailyTargets.push({
+        target_date: today, base_target: 3, carry_in: 0,
+        target_total: 3, completed_count: 0, carry_out: 3,
+        updated_at: new Date().toISOString(),
+      });
+      baseTarget = 3; carryIn = 0; targetTotal = 3; completedToday = 0;
+    }
+    const { error: targetsError } = await supabase.from("publication_daily_targets")
+      .upsert(dailyTargets, { onConflict: "target_date" });
+    if (targetsError) throw targetsError;
     const remainingToday = Math.max(0, targetTotal - completedToday);
 
     const { data: history, error: historyError } = await supabase
