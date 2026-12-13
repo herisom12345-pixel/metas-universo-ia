@@ -2,13 +2,14 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const FRONTEND = "https://metas-universo-ia.vercel.app";
+const PREVIEW = "https://metas-universo-nhrl8dc2f-herrisons-projects.vercel.app";
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+const json = (data: unknown, status = 200, origin = FRONTEND) => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const db = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -21,8 +22,9 @@ function localDate(date: Date) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "GET") return json({ error: "Método não permitido." }, 405);
+  const origin = req.headers.get("origin") || FRONTEND;
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Origin": origin === PREVIEW ? PREVIEW : FRONTEND } });
+  if (req.method !== "GET") return json({ error: "Método não permitido." }, 405, origin);
 
   try {
     const supabase = db();
@@ -92,6 +94,6 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     console.error("orders-dashboard error:", error);
-    return json({ error: error instanceof Error ? error.message : "Erro inesperado." }, 500);
+    return json({ error: error instanceof Error ? error.message : "Erro inesperado." }, 500, origin);
   }
 });
