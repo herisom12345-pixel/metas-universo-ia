@@ -48,22 +48,27 @@ Deno.serve(async (req: Request) => {
     const factoryOrders = await readFactoryOrders();
 
     if (factoryOrders.length) {
-      const rows = factoryOrders.map((row: any) => ({
-        source_order_id: String(row.id),
-        order_number: Number(row.id),
-        caption: String(row.caption_final || ""),
-        video_url: row.has_final ? FACTORY_API + "/api/media/" + encodeURIComponent(String(row.id)) + "/final" : null,
-        source_status: "approved",
-        download_status: row.t_user_downloaded ? "downloaded" : "not_downloaded",
-        source_created_at: row.created_at || null,
-        updated_at: new Date().toISOString(),
-        metadata: {
-          handle: row.handle || null,
-          has_final: Boolean(row.has_final),
-          source_downloaded_at: row.t_user_downloaded || null,
-          source_duration: row.final_duration ?? row.duration_src ?? null,
-        },
-      }));
+      const rows = factoryOrders.map((row: any) => {
+        const item: Record<string, unknown> = {
+          source_order_id: String(row.id),
+          order_number: Number(row.id),
+          caption: String(row.caption_final || ""),
+          video_url: row.has_final ? FACTORY_API + "/api/media/" + encodeURIComponent(String(row.id)) + "/final" : null,
+          source_status: "approved",
+          source_created_at: row.created_at || null,
+          updated_at: new Date().toISOString(),
+          metadata: {
+            handle: row.handle || null,
+            has_final: Boolean(row.has_final),
+            source_downloaded_at: row.t_user_downloaded || null,
+            source_duration: row.final_duration ?? row.duration_src ?? null,
+          },
+        };
+        // A Fábrica só registra o download manual. Não sobrescreva um download
+        // já confirmado pela Meta.IA quando a origem ainda não tiver esse carimbo.
+        if (row.t_user_downloaded) item.download_status = "downloaded";
+        return item;
+      });
       const { error: upsertError } = await supabase.from("publication_orders")
         .upsert(rows, { onConflict: "source_order_id" });
       if (upsertError) throw upsertError;
@@ -71,7 +76,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: orders, error: ordersError } = await supabase
       .from("publication_orders")
-      .select("id,source_order_id,order_number,source_status,download_status,feed_status,story_status,feed_published_at,story_published_at,metadata")
+      .select("id,source_order_id,order_number,source_status,download_status,feed_status,feed_published_at,metadata")
       .eq("source_status", "approved")
       .order("order_number", { ascending: true, nullsFirst: false })
       .limit(2000);
@@ -82,15 +87,10 @@ Deno.serve(async (req: Request) => {
       row.download_status === "not_downloaded" && row.metadata?.has_final === true
     ).length;
     const downloaded = approved.filter((row: any) => row.download_status === "downloaded").length;
-    const published = approved.filter((row: any) =>
-      row.feed_status === "published" && row.story_status === "published"
-    ).length;
-    const failed = approved.filter((row: any) =>
-      row.feed_status === "failed" || row.story_status === "failed"
-    ).length;
-    const availableForPublication = approved.filter((row: any) =>
-      row.feed_status !== "published" || row.story_status !== "published"
-    ).length;
+    const published = approved.filter((row: any) => row.feed_status === "published").length;
+    const failed = approved.filter((row: any) => row.feed_status === "failed").length;
+    const availableForPublication = approved.filter((row: any) => row.feed_status !== "published").length;
+
     const { error: stockUpsertError } = await supabase.from("publication_stock_history").upsert({
       snapshot_date: today,
       pending_download: pendingDownload,
@@ -99,11 +99,10 @@ Deno.serve(async (req: Request) => {
       checked_at: new Date().toISOString(),
     }, { onConflict: "snapshot_date" });
     if (stockUpsertError) throw stockUpsertError;
+
     const completedToday = approved.filter((row: any) =>
-      row.feed_status === "published" && row.story_status === "published" &&
-      row.feed_published_at && row.story_published_at &&
-      localDate(new Date(row.feed_published_at)) === today &&
-      localDate(new Date(row.story_published_at)) === today
+      row.feed_status === "published" && row.feed_published_at &&
+      localDate(new Date(row.feed_published_at)) === today
     ).length;
 
     const { data: todayTarget, error: todayError } = await supabase
@@ -132,6 +131,7 @@ Deno.serve(async (req: Request) => {
       source_updated_at: new Date().toISOString(),
       no_orders: availableForPublication === 0,
       available_for_publication: availableForPublication,
+      pending_feed: approved.filter((row: any) => row.feed_status === "pending").length,
       pending_download: pendingDownload,
       downloaded,
       published_total: published,
@@ -142,15 +142,14 @@ Deno.serve(async (req: Request) => {
       completed_today: completedToday,
       remaining_today: remainingToday,
       low_stock: availableForPublication > 0 && availableForPublication <= 3,
-      stock_history: (history || []).reverse().map((row: any) => ({
-        label: String(row.snapshot_date).slice(5),
-        count: Number(row.pending_download || 0),
-      })),
       queue: approved.slice(0, 30).map((row: any) => ({
         order_number: row.order_number,
         download_status: row.download_status,
         feed_status: row.feed_status,
-        story_status: row.story_status,
+      })),
+      stock_history: (history || []).reverse().map((row: any) => ({
+        label: String(row.snapshot_date).slice(5),
+        count: Number(row.pending_download || 0),
       })),
     }, 200, origin);
   } catch (error) {
