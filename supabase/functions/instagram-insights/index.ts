@@ -6,9 +6,9 @@ const API_VERSION = "v27.0";
 const GRAPH = `https://graph.facebook.com/${API_VERSION}`;
 const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/instagram-insights";
 const FRONTEND = "https://metas-universo-ia.vercel.app";
-const TARGET_USERNAME = "universo___ai";
-const SCOPES = ["instagram_basic", "instagram_manage_insights", "instagram_content_publish", "pages_show_list", "pages_read_engagement"];
 const PREVIEW_ORIGIN = /^https:\/\/metas-universo-[a-z0-9-]+-herrisons-projects\.vercel\.app$/;
+const TARGET_USERNAME = "universo___ai";
+const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement"];
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -151,8 +151,7 @@ Deno.serve(async (req: Request) => {
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(1000);
       const lastSync = cached?.length ? new Date(cached[cached.length - 1].synced_at).getTime() : 0;
-      const hasMediaRankings = Array.isArray(cached?.at(-1)?.raw?.media_rankings);
-      if (url.searchParams.get("force") !== "1" && hasMediaRankings && Date.now() - lastSync < 15 * 60 * 1000) {
+      if (url.searchParams.get("force") !== "1" && Date.now() - lastSync < 15 * 60 * 1000) {
         return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true }, 200, origin);
       }
 
@@ -160,14 +159,7 @@ Deno.serve(async (req: Request) => {
         fields: "id,username,followers_count",
       });
       const now = new Date();
-      const saoPauloDate = (date: Date) => {
-        const parts = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-        }).formatToParts(date);
-        const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
-        return `${part("year")}-${part("month")}-${part("day")}`;
-      };
-      const today = saoPauloDate(now);
+      const today = now.toISOString().slice(0, 10);
       const until = String(Math.floor(now.getTime() / 1000));
       const weekStart = new Date(now);
       weekStart.setUTCHours(0, 0, 0, 0);
@@ -202,49 +194,6 @@ Deno.serve(async (req: Request) => {
       };
       const viewsWeek = readTotal(weekInsights, "views");
       const viewsMonth = readTotal(monthInsights, "views");
-      let postsToday: number | null = null;
-      let mediaRankings: any[] = [];
-      try {
-        const recentMedia = await graph(connection.instagram_user_id + "/media", connection.access_token, {
-          fields: "id,timestamp,media_type,caption,permalink,like_count,comments_count",
-          limit: "30",
-        });
-        const mediaItems = (recentMedia.data || []).filter((media: any) =>
-          media.timestamp && ["IMAGE", "VIDEO", "CAROUSEL_ALBUM"].includes(String(media.media_type))
-        );
-        postsToday = mediaItems.filter((media: any) => saoPauloDate(new Date(media.timestamp)) === today).length;
-        const readMetric = (result: any, name: string) => {
-          const item = (result.data || []).find((entry: any) => entry.name === name);
-          const value = item?.total_value?.value ?? item?.total_value ?? item?.values?.[0]?.value ?? item?.value ?? null;
-          return value === null || value === undefined ? null : Number(value);
-        };
-        // Limita a concorrência para respeitar os limites da Graph API.
-        for (let offset = 0; offset < mediaItems.length; offset += 5) {
-          const batch = mediaItems.slice(offset, offset + 5);
-          const results = await Promise.all(batch.map(async (media: any) => {
-            let views: number | null = null;
-            try {
-              const insights = await graph(media.id + "/insights", connection.access_token, { metric: "views" });
-              views = readMetric(insights, "views");
-            } catch (insightError) {
-              console.error("Insights indisponíveis para mídia", media.id, insightError);
-            }
-            return {
-              id: String(media.id),
-              caption: String(media.caption || ""),
-              media_type: String(media.media_type || ""),
-              permalink: String(media.permalink || ""),
-              timestamp: media.timestamp,
-              views,
-              likes: Number(media.like_count || 0),
-              comments: Number(media.comments_count || 0),
-            };
-          }));
-          mediaRankings.push(...results);
-        }
-      } catch (mediaError) {
-        console.error("Não foi possível consultar publicações para o ranking:", mediaError);
-      }
       const rows = [{
         instagram_user_id: connection.instagram_user_id,
         metric_date: today,
@@ -252,7 +201,7 @@ Deno.serve(async (req: Request) => {
         views: viewsMonth,
         reach: null,
         profile_views: null,
-        raw: { views_week: viewsWeek, views_month: viewsMonth, posts_today: postsToday, media_rankings: mediaRankings, media_rankings_synced_at: new Date().toISOString() },
+        raw: { views_week: viewsWeek, views_month: viewsMonth },
         synced_at: new Date().toISOString(),
       }];
       if (rows.length) {
