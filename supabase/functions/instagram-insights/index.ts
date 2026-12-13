@@ -8,7 +8,7 @@ const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/inst
 const FRONTEND = "https://metas-universo-ia.vercel.app";
 const PREVIEW_ORIGIN = /^https:\/\/metas-universo-[a-z0-9-]+-herrisons-projects\.vercel\.app$/;
 const TARGET_USERNAME = "universo___ai";
-const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement"];
+const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement", "instagram_content_publish"];
 const cors = {
   "Access-Control-Allow-Origin": FRONTEND,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -133,6 +133,14 @@ Deno.serve(async (req: Request) => {
       }
       const userToken = String(longBody.access_token);
 
+      const permissionResult = await graph("me/permissions", userToken);
+      const grantedScopes = (permissionResult.data || [])
+        .filter((item: any) => item.status === "granted")
+        .map((item: any) => String(item.permission));
+      if (!grantedScopes.includes("instagram_content_publish")) {
+        throw new Error("A Meta não concedeu instagram_content_publish. Autorize a permissão de publicação e tente conectar novamente.");
+      }
+
       const pages = await graph("me/accounts", userToken, {
         fields: "id,name,access_token,tasks,instagram_business_account{id,username}",
         limit: "100",
@@ -159,7 +167,7 @@ Deno.serve(async (req: Request) => {
         username: String(profile.username || igUsername),
         access_token: pageToken,
         token_expires_at: null,
-        scopes: SCOPES,
+        scopes: grantedScopes,
         updated_at: new Date().toISOString(),
       }, { onConflict: "instagram_user_id" });
       if (saveError) throw saveError;
@@ -167,9 +175,25 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: connection, error: connectionError } = await supabase.from("instagram_connections")
-      .select("instagram_user_id,username,access_token,token_expires_at")
+      .select("instagram_user_id,username,access_token,token_expires_at,scopes")
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (connectionError) throw connectionError;
+
+    if (action === "preflight") {
+      if (!connection) return json({ connected: false, publish_permission: false, story_eligible: false }, 200, origin);
+      const profile = await graph(connection.instagram_user_id, connection.access_token, {
+        fields: "id,username,account_type",
+      });
+      const scopes = Array.isArray(connection.scopes) ? connection.scopes : [];
+      return json({
+        connected: true,
+        username: profile.username || connection.username,
+        account_type: profile.account_type || null,
+        publish_permission: scopes.includes("instagram_content_publish"),
+        story_eligible: String(profile.account_type || "").toUpperCase() === "BUSINESS",
+        granted_scopes: scopes,
+      }, 200, origin);
+    }
 
     if (action === "status") {
       if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] }, 200, origin);
