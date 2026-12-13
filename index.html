@@ -372,17 +372,30 @@ function renderHeatmaps(){
  renderHeatmapGoalChecks();
 }
 function renderHeatmapGoalChecks(){
- const week=periodBounds("week"),month=periodBounds("month"),today=new Date();today.setHours(0,0,0,0);
- const currentWeek=groupPeriods("week")[0]||{followers:0,views:0};
- const currentMonth=groupPeriods("month")[0]||{followers:0,views:0};
- const weeklyPosts=postPeriods("week")[0]?.posts||0,monthlyPosts=postPeriods("month")[0]?.posts||0;
+ const today=new Date();today.setHours(0,0,0,0);
+ const snapshot=(kind)=>{
+  const current=periodBounds(kind);let start=new Date(current.start),end=new Date(current.end);
+  let startKey=dateKey(start),endKey=dateKey(end);
+  let rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+  // Se ainda não há registros no período novo, mantém visível o último período fechado.
+  if(!rows.length){
+   if(kind==="week"){start.setDate(start.getDate()-7);end.setDate(end.getDate()-7);}
+   else{start=new Date(start.getFullYear(),start.getMonth()-1,1,12);end=new Date(start.getFullYear(),start.getMonth()+1,0,12);}
+   startKey=dateKey(start);endKey=dateKey(end);
+   rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+  }
+  if(!rows.length)return {followers:0,views:0,posts:0,end,goalMonth:dateKey(start).slice(0,7)};
+  const last=rows[rows.length-1],previous=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
+  return {followers:Math.max(0,Number(last.followers_count||0)-Number(previous?.followers_count??INITIAL_FOLLOWERS)),views:sumViewsInRange(rows,start,kind),posts:rows.filter(r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).reduce((n,r)=>n+displayPosts(r),0),end,goalMonth:dateKey(start).slice(0,7)};
+ };
+ const w=snapshot("week"),m=snapshot("month"),mg=monthlyGoalFor(m.goalMonth);
  const goals=[
-  {key:"followers",label:"Seguidores",weekActual:Number(currentWeek.followers||0),weekGoal:GOALS.week.followers,monthActual:Number(currentMonth.followers||0),monthGoal:monthlyGoalFor(dateKey(month.start).slice(0,7)).followers},
-  {key:"views",label:"Visualizações",weekActual:Number(currentWeek.views||0),weekGoal:GOALS.week.views,monthActual:Number(currentMonth.views||0),monthGoal:monthlyGoalFor(dateKey(month.start).slice(0,7)).views},
-  {key:"posts",label:"Publicações",weekActual:Number(weeklyPosts),weekGoal:GOALS.daily.posts*7,monthActual:Number(monthlyPosts),monthGoal:monthlyGoalFor(dateKey(month.start).slice(0,7)).posts}
+  {label:"Seguidores",weekActual:w.followers,weekGoal:GOALS.week.followers,monthActual:m.followers,monthGoal:mg.followers},
+  {label:"Visualizações",weekActual:w.views,weekGoal:GOALS.week.views,monthActual:m.views,monthGoal:mg.views},
+  {label:"Publicações",weekActual:w.posts,weekGoal:GOALS.daily.posts*7,monthActual:m.posts,monthGoal:mg.posts}
  ];
  const state=(actual,goal,end)=>actual>=goal?{cls:"good",mark:"✓",label:"Atingida"}:today>end?{cls:"bad",mark:"!",label:"Não atingida"}:{cls:"progress",mark:"·",label:"Em andamento"};
- const row=(g,period)=>{const actual=g[period+"Actual"],goal=g[period+"Goal"],end=period==="week"?week.end:month.end,s=state(actual,goal,end);return '<div class="goal-status-row"><span class="goal-check '+s.cls+'" aria-label="'+s.label+'">'+s.mark+'</span><span class="goal-status-copy"><b>'+g.label+'</b><small>'+fmt(actual)+' / '+fmt(goal)+'</small></span><span class="goal-status-pill '+s.cls+'">'+s.label+'</span></div>';};
+ const row=(g,period)=>{const actual=g[period+"Actual"],goal=g[period+"Goal"],end=period==="week"?w.end:m.end,s=state(actual,goal,end);return '<div class="goal-status-row"><span class="goal-check '+s.cls+'" aria-label="'+s.label+'">'+s.mark+'</span><span class="goal-status-copy"><b>'+g.label+'</b><small>'+fmt(actual)+' / '+fmt(goal)+'</small></span><span class="goal-status-pill '+s.cls+'">'+s.label+'</span></div>';};
  const weekly=document.getElementById("weeklyGoalChecks"),monthly=document.getElementById("monthlyGoalChecks");
  if(weekly)weekly.innerHTML=goals.map(g=>row(g,"week")).join("");
  if(monthly)monthly.innerHTML=goals.map(g=>row(g,"month")).join("");
