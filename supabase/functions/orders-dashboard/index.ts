@@ -88,6 +88,14 @@ Deno.serve(async (req: Request) => {
     const failed = approved.filter((row: any) =>
       row.feed_status === "failed" || row.story_status === "failed"
     ).length;
+    const { error: stockUpsertError } = await supabase.from("publication_stock_history").upsert({
+      snapshot_date: today,
+      pending_download: pendingDownload,
+      approved_total: approved.length,
+      downloaded_total: downloaded,
+      checked_at: new Date().toISOString(),
+    }, { onConflict: "snapshot_date" });
+    if (stockUpsertError) throw stockUpsertError;
     const completedToday = approved.filter((row: any) =>
       row.feed_status === "published" && row.story_status === "published" &&
       row.feed_published_at && row.story_published_at &&
@@ -111,8 +119,8 @@ Deno.serve(async (req: Request) => {
     const remainingToday = Math.max(0, targetTotal - completedToday);
 
     const { data: history, error: historyError } = await supabase
-      .from("publication_daily_targets").select("target_date,carry_out,completed_count")
-      .order("target_date", { ascending: false }).limit(14);
+      .from("publication_stock_history").select("snapshot_date,pending_download,approved_total,downloaded_total")
+      .order("snapshot_date", { ascending: false }).limit(14);
     if (historyError) throw historyError;
 
     return json({
@@ -131,8 +139,8 @@ Deno.serve(async (req: Request) => {
       remaining_today: remainingToday,
       low_stock: pendingDownload > 0 && pendingDownload <= 3,
       stock_history: (history || []).reverse().map((row: any) => ({
-        label: String(row.target_date).slice(5),
-        count: Number(row.carry_out || 0),
+        label: String(row.snapshot_date).slice(5),
+        count: Number(row.pending_download || 0),
       })),
       queue: approved.slice(0, 30).map((row: any) => ({
         order_number: row.order_number,
