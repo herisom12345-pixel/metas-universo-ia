@@ -100,26 +100,23 @@
 }
 @media(max-width:390px){#ordersTab .management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orders-queue-table td{font-size:11px}}
 
-/* Indicadores automáticos semanais e mensais dos mapas de calor */
-.heatmap-goal-status{padding:17px;border:1px solid #3b4160;border-radius:17px;background:linear-gradient(145deg,#1b2037,#111626);min-width:0}
-.heatmap-goal-status h3{margin:0 0 5px;font-size:14px}
-.heatmap-goal-status>.sub{margin-bottom:14px}
-.goal-status-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.goal-status-period{padding:12px;border:1px solid #343b58;border-radius:13px;background:#111626;min-width:0}
-.goal-status-period h4{margin:0 0 11px;font-size:11px;letter-spacing:.5px;color:#c9cdec}
-.goal-status-row{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 0;border-top:1px solid #ffffff12}
-.goal-status-row:first-of-type{border-top:0}
-.goal-check{width:19px;height:19px;flex:0 0 19px;border-radius:6px;display:grid;place-items:center;border:1px solid currentColor;font-size:13px;font-weight:950}
-.goal-check.good{color:#8ef0bd;background:#174a37;border-color:#3ca879}
-.goal-check.progress{color:#ffd17b;background:#49391e;border-color:#9b7735}
-.goal-check.bad{color:#ff9eaf;background:#4a2633;border-color:#a84d64}
-.goal-status-copy{min-width:0;flex:1}
-.goal-status-copy b{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.goal-status-copy small{display:block;margin-top:3px;font-size:9px;color:#aab2cd;white-space:nowrap}
-.goal-status-pill{font-size:8px;font-weight:900;letter-spacing:.35px;text-transform:uppercase}
-.goal-status-pill.good{color:#8ef0bd}.goal-status-pill.progress{color:#ffd17b}.goal-status-pill.bad{color:#ff9eaf}
-@media(max-width:520px){.goal-status-columns{grid-template-columns:1fr}.heatmap-goal-status{padding:14px}}
-
+/* Histórico expansível das metas semanais */
+.weekly-goals-history{grid-column:1/-1;border:1px solid #343b58;border-radius:16px;padding:15px 17px;background:linear-gradient(145deg,#1b2037,#111626);min-width:0}
+.weekly-goals-history h3{font-size:15px;margin:0 0 10px;color:#f2f4ff}
+.weekly-goals-history details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:11px;background:#222a43;color:#c8d4f4;font-size:12px;font-weight:750}
+.weekly-goals-history details>summary::-webkit-details-marker{display:none}
+.weekly-goals-history details>summary:after{content:"＋";font-size:16px}
+.weekly-goals-history details[open]>summary:after{content:"−"}
+.weekly-goals-weeks{display:grid;gap:10px;margin-top:12px}
+.weekly-goal-week{border:1px solid #343b58;border-radius:12px;padding:12px;background:#12182a}
+.weekly-goal-week h4{margin:0 0 8px;font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.weekly-goal-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.weekly-goal-metric{background:#1a2237;border-radius:9px;padding:9px;min-width:0}
+.weekly-goal-metric small{display:block;color:#aab2cd;font-size:9px}
+.weekly-goal-metric b{display:block;font-size:12px;margin:5px 0;overflow-wrap:anywhere}
+.weekly-goal-metric em{font-style:normal;font-size:9px;font-weight:750}
+.weekly-goal-metric .good{color:#65e0aa}.weekly-goal-metric .progress{color:#ffc879}.weekly-goal-metric .bad{color:#ff858e}.weekly-goal-metric .wait{color:#aab2cd}
+@media(max-width:560px){.weekly-goal-metrics{grid-template-columns:1fr}.weekly-goals-history{padding:12px}}
 /* Mapas de calor diários */
 .heatmap-overall{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:13px 14px;border:1px solid #3b4160;border-radius:12px;background:#11182a;font-size:12px;font-weight:800}.heatmap-overall small{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:4px}.heatmap-overall strong{font-size:22px;color:var(--green);font-variant-numeric:tabular-nums}.heatmap-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px;color:var(--muted);font-size:11px}
 .heatmap-tools select{background:#111426;color:var(--text);border:1px solid #424768;border-radius:9px;padding:9px 12px;font:inherit}
@@ -174,7 +171,7 @@
 <section class="panel chart-panel heatmap-panel"><h3>Seguidores</h3><div class="sub">Meta diária de referência: +1,43 seguidores (10 por semana)</div><div id="followersHeatmap"></div></section>
 <section class="panel chart-panel heatmap-panel"><h3>Visualizações</h3><div class="sub">Meta diária de referência: 500 visualizações (3.500 por semana)</div><div id="viewsHeatmap"></div></section>
 <section class="panel chart-panel heatmap-panel"><h3>Publicações</h3><div class="sub">Meta diária: 3 publicações</div><div id="postsHeatmap"></div></section>
-<section class="heatmap-goal-status" id="heatmapGoalStatus" aria-live="polite"><h3>Conferência automática de metas</h3><div class="sub">Indicadores atualizados junto com os mapas de calor.</div><div class="goal-status-columns"><div class="goal-status-period"><h4>SEMANA</h4><div id="weeklyGoalChecks"></div></div><div class="goal-status-period"><h4>MÊS</h4><div id="monthlyGoalChecks"></div></div></div></section>
+<section class="weekly-goals-history" id="weeklyGoalsHistory" aria-live="polite"><h3 id="weeklyGoalsTitle">Metas da semana</h3><details id="weeklyGoalsDetails"><summary>Ver desempenho das semanas do mês</summary><div class="weekly-goals-weeks" id="weeklyGoalsWeeks"></div></details></section>
 </div>
 </section>
 <section id="managementTab" hidden><div class="management-hero"><div class="eyebrow">VISÃO EXECUTIVA · UNIVERSO IA</div><h2>Como está o seu Instagram?</h2><p>Uma leitura direta dos três pilares do perfil. Veja o que está evoluindo, onde precisa agir e qual indicador merece atenção agora.</p></div><div class="section"><h2>Diagnóstico dos indicadores</h2><span class="hint">Comparação com as metas atuais</span></div><div class="management-grid"><article class="management-card followers" id="managementFollowers"></article><article class="management-card views" id="managementViews"></article><article class="management-card posts" id="managementPosts"></article></div><section class="management-summary" id="managementVerdict"><h3>Resumo gerencial</h3><p>Carregando avaliação dos dados sincronizados…</p></section><p class="mg-foot">A avaliação usa os registros que a Meta disponibilizou e as metas configuradas: +10 seguidores e 3.500 visualizações por semana; +40 seguidores e 15.000 visualizações por mês; 3 postagens por dia. Sem dados suficientes, o painel sinaliza isso em vez de presumir resultados.</p></section>
@@ -372,33 +369,34 @@ function renderHeatmaps(){
  renderHeatmapGoalChecks();
 }
 function renderHeatmapGoalChecks(){
- const today=new Date();today.setHours(0,0,0,0);
- const snapshot=(kind)=>{
-  const current=periodBounds(kind);let start=new Date(current.start),end=new Date(current.end);
-  let startKey=dateKey(start),endKey=dateKey(end);
-  let rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
-  // Se ainda não há registros no período novo, mantém visível o último período fechado.
-  if(!rows.length){
-   if(kind==="week"){start.setDate(start.getDate()-7);end.setDate(end.getDate()-7);}
-   else{start=new Date(start.getFullYear(),start.getMonth()-1,1,12);end=new Date(start.getFullYear(),start.getMonth()+1,0,12);}
-   startKey=dateKey(start);endKey=dateKey(end);
-   rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
-  }
-  if(!rows.length)return {followers:0,views:0,posts:0,end,goalMonth:dateKey(start).slice(0,7)};
-  const last=rows[rows.length-1],previous=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
-  return {followers:Math.max(0,Number(last.followers_count||0)-Number(previous?.followers_count??INITIAL_FOLLOWERS)),views:sumViewsInRange(rows,start,kind),posts:rows.filter(r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined).reduce((n,r)=>n+displayPosts(r),0),end,goalMonth:dateKey(start).slice(0,7)};
- };
- const w=snapshot("week"),m=snapshot("month"),mg=monthlyGoalFor(m.goalMonth);
- const goals=[
-  {label:"Seguidores",weekActual:w.followers,weekGoal:GOALS.week.followers,monthActual:m.followers,monthGoal:mg.followers},
-  {label:"Visualizações",weekActual:w.views,weekGoal:GOALS.week.views,monthActual:m.views,monthGoal:mg.views},
-  {label:"Publicações",weekActual:w.posts,weekGoal:GOALS.daily.posts*7,monthActual:m.posts,monthGoal:mg.posts}
- ];
- const state=(actual,goal,end)=>actual>=goal?{cls:"good",mark:"✓",label:"Atingida"}:today>end?{cls:"bad",mark:"!",label:"Não atingida"}:{cls:"progress",mark:"·",label:"Em andamento"};
- const row=(g,period)=>{const actual=g[period+"Actual"],goal=g[period+"Goal"],end=period==="week"?w.end:m.end,s=state(actual,goal,end);return '<div class="goal-status-row"><span class="goal-check '+s.cls+'" aria-label="'+s.label+'">'+s.mark+'</span><span class="goal-status-copy"><b>'+g.label+'</b><small>'+fmt(actual)+' / '+fmt(goal)+'</small></span><span class="goal-status-pill '+s.cls+'">'+s.label+'</span></div>';};
- const weekly=document.getElementById("weeklyGoalChecks"),monthly=document.getElementById("monthlyGoalChecks");
- if(weekly)weekly.innerHTML=goals.map(g=>row(g,"week")).join("");
- if(monthly)monthly.innerHTML=goals.map(g=>row(g,"month")).join("");
+ const now=new Date();now.setHours(0,0,0,0);
+ const monthStart=new Date(now.getFullYear(),now.getMonth(),1,12);
+ const firstWeekStart=monday(monthStart);firstWeekStart.setHours(12,0,0,0);
+ const currentWeekStart=monday(now);currentWeekStart.setHours(12,0,0,0);
+ const weekNumber=Math.floor((currentWeekStart-firstWeekStart)/604800000)+1;
+ const title=document.getElementById("weeklyGoalsTitle"),list=document.getElementById("weeklyGoalsWeeks");
+ if(title)title.textContent="Metas da semana — Semana "+weekNumber;
+ if(!list)return;
+ const monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0,12);
+ const cards=[];
+ for(let n=0,ws=new Date(firstWeekStart);ws<=monthEnd;n++,ws.setDate(ws.getDate()+7)){
+  const start=new Date(ws),end=new Date(ws);end.setDate(end.getDate()+6);
+  const startKey=dateKey(start),endKey=dateKey(end);
+  const rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+  const prev=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0],last=rows[rows.length-1];
+  const followers=last?Math.max(0,Number(last.followers_count||0)-Number(prev?.followers_count??INITIAL_FOLLOWERS)):null;
+  const views=rows.length?sumViewsInRange(rows,start,"week"):null;
+  const postRows=rows.filter(r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined);
+  const posts=postRows.length?postRows.reduce((sum,r)=>sum+displayPosts(r),0):null;
+  const ended=end<now,started=start<=now;
+  const item=(label,value,goal)=>{
+   let state="wait",status="Sem dados";
+   if(value!==null){if(value>=goal){state="good";status="Atingida";}else if(!started){state="wait";status="Aguardando";}else if(ended){state="bad";status="Não atingida";}else{state="progress";status="Em andamento";}}
+   return '<div class="weekly-goal-metric"><small>'+label+'</small><b>'+(value===null?"—":fmt(value))+' / '+fmt(goal)+'</b><em class="'+state+'">'+status+(value===null?"":" · "+pct(value,goal)+"%")+'</em></div>';
+  };
+  cards.push('<article class="weekly-goal-week"><h4><span>Semana '+(n+1)+'</span><span>'+shortDate(start)+' a '+shortDate(end)+'</span></h4><div class="weekly-goal-metrics">'+item("Seguidores",followers,GOALS.week.followers)+item("Visualizações",views,GOALS.week.views)+item("Publicações",posts,GOALS.daily.posts*7)+'</div></article>');
+ }
+ list.innerHTML=cards.join("")||'<div class="empty">Ainda não há semanas para exibir.</div>';
 }
 function expectedToDate(p,kind,goal){
  const today=new Date();today.setHours(0,0,0,0);
