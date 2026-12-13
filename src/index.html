@@ -413,8 +413,8 @@ function displayExpected(value,kind){
 }
 function periodTable(periods,kind,metric){
  if(!periods.length)return '<div class="empty">Ainda não há períodos registrados.</div>';
- const goal=kind==="month"?monthlyGoalFor(p.key)[metric]:GOALS[kind][metric];
  const rows=periods.slice().reverse().map(p=>{
+  const goal=kind==="month"?monthlyGoalFor(p.key)[metric]:GOALS[kind][metric];
   const title=kind==="week"?p.label:p.label.charAt(0).toUpperCase()+p.label.slice(1);
   const date=shortDate(p.start)+" a "+shortDate(p.end);
   const actual=Number(p[metric]||0);
