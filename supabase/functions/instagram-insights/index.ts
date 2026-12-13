@@ -28,6 +28,42 @@ async function graph(path: string, token: string, params: Record<string, string>
   return body;
 }
 
+function dateInSaoPaulo(value: Date | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function saoPauloMidnight(dateKey: string) {
+  // São Paulo currently uses UTC-03:00 year-round.
+  return new Date(`${dateKey}T00:00:00-03:00`);
+}
+
+async function fetchTodayMediaCount(igUserId: string, token: string, today: string) {
+  let count = 0;
+  let after: string | undefined;
+  for (let pageNumber = 0; pageNumber < 5; pageNumber++) {
+    const page = await graph(`${igUserId}/media`, token, {
+      fields: "id,timestamp,media_type,permalink",
+      limit: "100",
+      ...(after ? { after } : {}),
+    });
+    const items = Array.isArray(page.data) ? page.data : [];
+    for (const item of items) {
+      if (!item.timestamp) continue;
+      if (dateInSaoPaulo(item.timestamp) === today) count++;
+    }
+    const oldest = items.length ? items[items.length - 1] : null;
+    if (!oldest?.timestamp || dateInSaoPaulo(oldest.timestamp) < today) break;
+    after = page.paging?.cursors?.after;
+    if (!after || items.length === 0) break;
+  }
+  return count;
+}
+
 function redirectError(reason: string) {
   return Response.redirect(FRONTEND + "?instagram_error=" + encodeURIComponent(reason), 302);
 }
@@ -155,36 +191,37 @@ Deno.serve(async (req: Request) => {
         return json({ connected: true, username: connection.username, metrics: cached || [], syncedAt: cached?.at(-1)?.synced_at || null, cached: true }, 200, origin);
       }
 
-      const profile = await graph(connection.instagram_user_id, connection.access_token, {
-        fields: "id,username,followers_count",
-      });
       const now = new Date();
-      const today = now.toISOString().slice(0, 10);
+      const today = dateInSaoPaulo(now);
       const until = String(Math.floor(now.getTime() / 1000));
-      const weekStart = new Date(now);
-      weekStart.setUTCHours(0, 0, 0, 0);
-      weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
-      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      const weekSince = String(Math.floor(weekStart.getTime() / 1000));
-      const monthSince = String(Math.floor(monthStart.getTime() / 1000));
+      const [year, month, day] = today.split("-").map(Number);
+      const weekAnchor = new Date(Date.UTC(year, month - 1, day, 12));
+      weekAnchor.setUTCDate(weekAnchor.getUTCDate() - ((weekAnchor.getUTCDay() + 6) % 7));
+      const weekStartDate = weekAnchor.toISOString().slice(0, 10);
+      const monthStartDate = `${year}-${String(month).padStart(2, "0")}-01`;
+      const weekSince = String(Math.floor(saoPauloMidnight(weekStartDate).getTime() / 1000));
+      const monthSince = String(Math.floor(saoPauloMidnight(monthStartDate).getTime() / 1000));
 
-      // Meta exige metric_type=total_value para views. Consultamos o total
-      // da semana e do mês separadamente para alimentar as duas metas.
-      const [weekInsights, monthInsights] = await Promise.all([
-        graph(connection.instagram_user_id + "/insights", connection.access_token, {
-          metric: "views",
-          period: "day",
-          metric_type: "total_value",
-          since: weekSince,
-          until,
+      // Keep the existing profile and Insights sync intact. Media counting is
+      // isolated so a temporary /media permission or API error cannot stop
+      // follower and view metrics from being saved.
+      const mediaCountPromise = fetchTodayMediaCount(
+        connection.instagram_user_id, connection.access_token, today,
+      ).catch((error) => {
+        console.error("instagram media sync failed:", error instanceof Error ? error.message : error);
+        return null;
+      });
+      const [profile, weekInsights, monthInsights, postsToday] = await Promise.all([
+        graph(connection.instagram_user_id, connection.access_token, {
+          fields: "id,username,followers_count",
         }),
         graph(connection.instagram_user_id + "/insights", connection.access_token, {
-          metric: "views",
-          period: "day",
-          metric_type: "total_value",
-          since: monthSince,
-          until,
+          metric: "views", period: "day", metric_type: "total_value", since: weekSince, until,
         }),
+        graph(connection.instagram_user_id + "/insights", connection.access_token, {
+          metric: "views", period: "day", metric_type: "total_value", since: monthSince, until,
+        }),
+        mediaCountPromise,
       ]);
       const readTotal = (result: any, name: string) => {
         const metric = (result.data || []).find((item: any) => item.name === name);
@@ -194,21 +231,33 @@ Deno.serve(async (req: Request) => {
       };
       const viewsWeek = readTotal(weekInsights, "views");
       const viewsMonth = readTotal(monthInsights, "views");
+      const todayExisting = cached?.find((row: any) => row.metric_date === today);
+      const latestRankings = cached?.slice().reverse().find((row: any) =>
+        Array.isArray(row.raw?.media_rankings)
+      )?.raw;
+      const raw: Record<string, unknown> = {
+        ...(latestRankings?.media_rankings ? {
+          media_rankings: latestRankings.media_rankings,
+          media_rankings_synced_at: latestRankings.media_rankings_synced_at,
+        } : {}),
+        ...(todayExisting?.raw || {}),
+        views_week: viewsWeek,
+        views_month: viewsMonth,
+      };
+      if (postsToday !== null) raw.posts_today = postsToday;
       const rows = [{
         instagram_user_id: connection.instagram_user_id,
         metric_date: today,
         followers_count: profile.followers_count ?? null,
         views: viewsMonth,
-        reach: null,
-        profile_views: null,
-        raw: { views_week: viewsWeek, views_month: viewsMonth },
+        reach: todayExisting?.reach ?? null,
+        profile_views: todayExisting?.profile_views ?? null,
+        raw,
         synced_at: new Date().toISOString(),
       }];
-      if (rows.length) {
-        const { error } = await supabase.from("instagram_insights_daily")
-          .upsert(rows, { onConflict: "instagram_user_id,metric_date" });
-        if (error) throw error;
-      }
+      const { error: upsertError } = await supabase.from("instagram_insights_daily")
+        .upsert(rows, { onConflict: "instagram_user_id,metric_date" });
+      if (upsertError) throw upsertError;
       await supabase.from("instagram_connections")
         .update({ username: profile.username || connection.username, updated_at: new Date().toISOString() })
         .eq("instagram_user_id", connection.instagram_user_id);
@@ -216,7 +265,7 @@ Deno.serve(async (req: Request) => {
         .select("metric_date,followers_count,views,reach,profile_views,raw,synced_at")
         .eq("instagram_user_id", connection.instagram_user_id)
         .order("metric_date", { ascending: true }).limit(1000);
-      return json({ connected: true, username: profile.username, followers: profile.followers_count, metrics: data || [], syncedAt: new Date().toISOString() }, 200, origin);
+      return json({ connected: true, username: profile.username, followers: profile.followers_count, postsToday, mediaSyncOk: postsToday !== null, metrics: data || [], syncedAt: new Date().toISOString() }, 200, origin);
     }
 
     return json({ error: "Ação inválida." }, 404, origin);
