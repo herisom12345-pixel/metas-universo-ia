@@ -312,6 +312,6 @@ async function installPWA(){if(installPrompt){installPrompt.prompt();await insta
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;document.getElementById("installBtn").textContent="⇩ Instalar aplicativo";});
 window.addEventListener("appinstalled",()=>{document.getElementById("installBtn").textContent="Aplicativo instalado";});
 (async()=>{showTab("management");const q=new URLSearchParams(location.search);if(q.get("instagram")==="connected"){history.replaceState({},"",location.pathname);alert("Instagram autorizado com sucesso.");}if(q.has("instagram_error")){alert("Falha na conexão: "+q.get("instagram_error"));history.replaceState({},"",location.pathname);}try{if(await loadStatus())await syncNow();}catch(e){document.getElementById("updatedAt").textContent="Não foi possível carregar os dados";console.error(e);}})();
-setInterval(()=>{if(!document.hidden&&connected)syncNow();},15*60*1000);
+renderOrdersDashboard();\nsetInterval(()=>{if(!document.hidden&&connected)syncNow();},15*60*1000);\nsetInterval(()=>{if(!document.hidden&&!document.getElementById("ordersTab").hidden)renderOrdersDashboard();},15*60*1000);
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(console.error));
 </script></body></html>
