@@ -179,7 +179,7 @@ const fmt=n=>Number(n||0).toLocaleString("pt-BR");
 const pct=(a,g)=>g?Math.round(Number(a||0)/g*100):0;
 const dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 // Zera somente a apresentação de hoje; os registros reais e a automação não são alterados.
-const displayPosts=r=>String(r?.metric_date||"")===dateKey(new Date())?0:Number(r?.raw?.posts_today||0);
+const displayPosts=r=>Number(r?.raw?.posts_today??0);
 const parseDate=s=>new Date(String(s).slice(0,10)+"T12:00:00");
 const shortDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
 const fullDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"});
