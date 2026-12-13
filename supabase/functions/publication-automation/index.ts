@@ -154,7 +154,7 @@ async function publishOne(supabase: any, order: any, ig: any) {
   } catch (e) {
     const message = e instanceof Error ? e.message : "Erro na publicação.";
     if (publishRequestStarted) {
-      await supabase.from("publication_orders").update({ feed_status: "publishing", last_error: "Confirmação pendente; não repetir: " + message, updated_at: new Date().toISOString() }).eq("id", order.id);
+      await supabase.from("publication_orders").update({ feed_status: "publishing", last_error: "Confirmação pendente; não repetir: " + message, updated_at: new Date().toISOString() }).eq("id", order.id).neq("feed_status", "published");
       await supabase.from("publication_attempts").update({ container_id: containerId, error_message: "Resultado incerto; bloqueado para evitar duplicidade: " + message, updated_at: new Date().toISOString() }).eq("id", attempt.id);
     } else {
       await supabase.from("publication_orders").update({ feed_status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", order.id);
@@ -193,7 +193,7 @@ Deno.serve(async (req: Request) => {
 
     const ig = await connection(supabase);
     const state = await targetState(supabase);
-    const eligible = state.orders.filter((o: any) => o.source_status === "approved" && o.feed_status === "pending" && o.video_url);
+    const eligible = state.orders.filter((o: any) => o.source_status === "approved" && o.feed_status === "pending");
     if (mode === "preview") {
       const next = eligible[0] || null;
       const media = next ? await checkVideo(next.video_url) : null;
