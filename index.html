@@ -371,8 +371,8 @@ function renderHeatmaps(){
 function renderHeatmapGoalChecks(){
  const now=new Date();now.setHours(0,0,0,0);
  const monthStart=new Date(now.getFullYear(),now.getMonth(),1,12);
- const firstWeekStart=monday(monthStart);firstWeekStart.setHours(12,0,0,0);
- const currentWeekStart=monday(now);currentWeekStart.setHours(12,0,0,0);
+ const firstWeekStart=new Date(monthStart);firstWeekStart.setDate(firstWeekStart.getDate()-firstWeekStart.getDay());firstWeekStart.setHours(12,0,0,0);
+ const currentWeekStart=new Date(now);currentWeekStart.setDate(currentWeekStart.getDate()-currentWeekStart.getDay());currentWeekStart.setHours(12,0,0,0);
  const weekNumber=Math.floor((currentWeekStart-firstWeekStart)/604800000)+1;
  const title=document.getElementById("weeklyGoalsTitle"),list=document.getElementById("weeklyGoalsWeeks");
  if(title)title.textContent="Metas da semana — Semana "+weekNumber;
