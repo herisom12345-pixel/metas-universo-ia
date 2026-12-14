@@ -553,7 +553,7 @@ async function loadStorySettings(){
   document.getElementById("storyCatalogEnabled").checked=d.catalog_enabled!==false;
   document.getElementById("storyScheduleTimes").textContent=(d.schedule_times||[]).join(" · ")+" · Horário de Brasília"+(d.feed_enabled===false?" · robô do Feed pausado":"");
   document.getElementById("storyRobotStatus").textContent=d.enabled?"Robô de Stories ativado":"Robô de Stories pausado";
-  document.getElementById("storyLastRun").textContent=d.last_run_at?"Última verificação: "+new Date(d.last_run_at).toLocaleString("pt-BR")+(d.last_result?.error?" · "+d.last_result.error:""):"Nenhuma execução registrada.";
+  const catalogLabel=d.catalog_status==="published"?"publicado":d.catalog_status==="disabled"?"desativado":"pendente";document.getElementById("storyLastRun").textContent="Hoje: "+(d.feed_posts_today||0)+" vídeos no Feed · "+(d.stories_published||0)+" Stories publicados · "+(d.stories_pending||0)+" pendentes · Catálogo "+catalogLabel+(d.last_run_at?" · Última verificação: "+new Date(d.last_run_at).toLocaleString("pt-BR"):"");
   status.textContent="Configuração carregada.";
  }catch(e){status.textContent="Erro: "+e.message;document.getElementById("storyRobotStatus").textContent="Não conectado";console.error(e);}
 }
