@@ -274,13 +274,11 @@ function periodBounds(kind){
  return {start,end,key:kind+"-"+dateKey(start),label:kind==="week"?"Semana atual":start.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})};
 }
 function sumViewsInRange(rows,start,kind="month"){
- const key=kind==="week"?"views_week":"views_month";
+ // Use the same daily delta calculation as the heatmap. Do not trust a
+ // views_week snapshot that may have been collected with a different week start.
  const ordered=rows.slice().sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
- const latest=ordered[ordered.length-1];
- const snapshot=latest?.raw?.[key];
- if(snapshot!==null&&snapshot!==undefined&&Number.isFinite(Number(snapshot)))return Math.max(0,Number(snapshot));
  let total=0,previous=metrics.filter(r=>r.metric_date<dateKey(start)).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
- let previousValue=Number(previous?.raw?.views_month??0);
+ let previousValue=Number(previous?.raw?.views_month??previous?.views??0);
  for(const r of ordered){
   const current=Number(r.raw?.views_month??r.views??0);
   total+=current>=previousValue?current-previousValue:current;
@@ -315,14 +313,11 @@ function dailyProgressChart(kind,metric,goal,color,label){
  const baselineRow=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
  const baseline=Number(baselineRow?.followers_count??INITIAL_FOLLOWERS);
  let cumulativeViews=0,previous=Number(baselineRow?.raw?.views_month??0);
- const snapshotKey=kind==="week"?"views_week":"views_month";
- const hasSnapshots=rows.some(r=>r.raw?.[snapshotKey]!==null&&r.raw?.[snapshotKey]!==undefined);
  const values=rows.map(r=>{
   const current=Number(r.raw?.views_month??r.views??0);
   cumulativeViews+=current>=previous?current-previous:current;previous=current;
   const date=parseDate(r.metric_date),elapsed=Math.min(Math.floor((date-bounds.start)/86400000)+1,Math.floor((bounds.end-bounds.start)/86400000)+1);
-  const viewValue=hasSnapshots?Number(r.raw?.[snapshotKey]??0):cumulativeViews;
-  return {date,value:metric==="followers"?Math.max(0,Number(r.followers_count||0)-baseline):viewValue,target:goal*elapsed/(Math.floor((bounds.end-bounds.start)/86400000)+1)};
+  return {date,value:metric==="followers"?Math.max(0,Number(r.followers_count||0)-baseline):cumulativeViews,target:goal*elapsed/(Math.floor((bounds.end-bounds.start)/86400000)+1)};
  });
  const W=760,H=225,L=48,R=18,T=25,B=44,pw=W-L-R,ph=H-T-B,slot=pw/values.length,max=Math.max(goal,...values.map(v=>v.value),1)*1.12,y=v=>T+ph-v/max*ph,bar=Math.max(7,Math.min(32,slot*.42));let out="",targetPoints=[];
  for(let k=0;k<=4;k++){const yy=T+ph*k/4,v=max*(1-k/4);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#303550" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end" fill="#939bb9" font-size="10">'+compact(v)+'</text>';}
