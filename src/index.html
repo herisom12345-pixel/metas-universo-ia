@@ -261,11 +261,11 @@ const shortDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})
 const fullDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"});
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(action){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(API+"?action="+action,{cache:"no-store",signal:controller.signal});const j=await r.json();if(!r.ok)throw new Error(j.error||"Falha na integração");return j;}finally{clearTimeout(timer);}}
-function monday(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;}
+function sunday(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x;}
 function periodBounds(kind){
  const now=new Date();let start,end;
  if(kind==="week"){
-  start=monday(now);start.setHours(12,0,0,0);
+  start=sunday(now);start.setHours(12,0,0,0);
   end=new Date(start);end.setDate(end.getDate()+6);
  }else{
   start=new Date(now.getFullYear(),now.getMonth(),1,12,0,0,0);
