@@ -215,7 +215,7 @@
  <p class="sub">O catálogo será publicado primeiro. Depois, o robô publica até 3 vídeos do dia, cada um com no máximo 59 segundos. Os horários são lidos automaticamente da programação do Feed.</p>
  <div class="actions"><button class="btn primary" id="saveStorySettingsBtn" onclick="saveStorySettings()">Salvar Stories</button><button class="btn" onclick="loadStorySettings()">↻ Recarregar</button><span class="pill" id="storySettingsStatus">Carregando configuração…</span></div>
  <div class="management-summary"><h3>Publicação manual de teste</h3><p>Publica primeiro o catálogo (se marcado) e, nas próximas solicitações, o próximo vídeo pendente. Não altera o Feed nem liga a rotina automática.</p>
- <label class="settings-field">Código de autorização<input id="storyManualCode" type="password" autocomplete="off" placeholder="Informe o código de autorização"></label>
+ <label class="settings-field">Autorização da sessão<input id="storyManualCode" type="password" autocomplete="off" oninput="storyManualCode()" placeholder="Informe uma vez nesta sessão"><small class="sub">A autorização fica guardada apenas nesta sessão do navegador.</small></label>
  <div class="actions"><button class="btn primary" id="storyManualPublishBtn" onclick="runStoryManual()">Publicar próximo Story agora</button></div><p class="sub" id="storyManualStatus">Aguardando comando manual.</p></div>
  <p class="sub" id="storyLastRun">Nenhuma execução registrada.</p>
 </section>
@@ -560,7 +560,16 @@ async function loadStorySettings(){
   status.textContent="Configuração carregada.";
  }catch(e){status.textContent="Erro: "+e.message;document.getElementById("storyRobotStatus").textContent="Não conectado";console.error(e);}
 }
-function storyManualCode(){return document.getElementById("storyManualCode")?.value.trim()||"";}
+function storyManualCode(){
+ const input=document.getElementById("storyManualCode");
+ let value=input?.value.trim()||"";
+ try{
+  if(value){sessionStorage.setItem("story_manual_authorization",value);}
+  else value=sessionStorage.getItem("story_manual_authorization")||"";
+ }catch(e){}
+ if(input && value && !input.value) input.value=value;
+ return value;
+}
 async function saveStorySettings(){
  const btn=document.getElementById("saveStorySettingsBtn"),status=document.getElementById("storySettingsStatus"),code=storyManualCode();
  if(!code){status.textContent="Informe o código de autorização para salvar.";return;}
