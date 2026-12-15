@@ -213,10 +213,11 @@
  <label class="settings-toggle"><input id="storyAutomationEnabled" type="checkbox"> Ativar publicações automáticas nos Stories</label>
  <label class="settings-toggle"><input id="storyCatalogEnabled" type="checkbox" checked> Publicar catálogo de apresentação no primeiro Story do dia</label>
  <p class="sub">O catálogo será publicado primeiro. Depois, o robô publica até 3 vídeos do dia, cada um com no máximo 59 segundos. Os horários são lidos automaticamente da programação do Feed.</p>
+ <div class="management-summary"><h3>Catálogo diário · hospedar ou trocar imagem</h3><p class="sub">A imagem escolhida será usada como primeira publicação dos Stories todos os dias. Você poderá substituí-la aqui quando quiser.</p><input id="storyCatalogFile" type="file" accept="image/jpeg,image/png,image/webp"><div class="actions"><button class="btn" type="button" id="storyCatalogUploadBtn" onclick="uploadStoryCatalog()">Hospedar imagem do catálogo</button><span class="pill" id="storyCatalogUploadStatus">Nenhuma alteração nesta etapa.</span></div><img id="storyCatalogPreview" alt="Prévia do catálogo diário" style="display:none;max-width:180px;width:100%;height:auto;border-radius:12px;border:1px solid #39445c;margin-top:10px"></div>
  <div class="actions"><button class="btn primary" id="saveStorySettingsBtn" onclick="saveStorySettings()">Salvar Stories</button><button class="btn" onclick="loadStorySettings()">↻ Recarregar</button><span class="pill" id="storySettingsStatus">Carregando configuração…</span></div>
  <div class="management-summary"><h3>Publicação manual de teste</h3><p>Publica primeiro o catálogo (se marcado) e, nas próximas solicitações, o próximo vídeo pendente. Não altera o Feed nem liga a rotina automática.</p>
  <label class="settings-field">Autorização do Stories<input id="storyManualCode" type="password" autocomplete="off" oninput="storyManualCode()" placeholder="Informe uma vez neste aparelho"><small class="sub">Depois de informar, a autorização fica salva neste aparelho. Use somente em dispositivo pessoal.</small></label><button class="btn" type="button" onclick="clearStoryManualAuthorization()">Esquecer autorização deste aparelho</button>
- <div class="actions"><button class="btn primary" id="storyManualPublishBtn" onclick="runStoryManual()">Publicar próximo Story agora</button></div><p class="sub" id="storyManualStatus">Aguardando comando manual.</p></div>
+ <div class="actions"><button class="btn primary" id="storyManualPublishBtn" onclick="runStoryManual()">Publicar catálogo + 3 vídeos agora</button></div><p class="sub" id="storyManualStatus">Aguardando comando manual.</p></div>
  <p class="sub" id="storyLastRun">Nenhuma execução registrada.</p>
 </section>
 <section class="panel push-alert-panel">
@@ -554,6 +555,7 @@ async function loadStorySettings(){
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha ao consultar Stories.");
   document.getElementById("storyAutomationEnabled").checked=d.enabled===true;
   document.getElementById("storyCatalogEnabled").checked=d.catalog_enabled!==false;
+  const catalogPreview=document.getElementById("storyCatalogPreview");if(catalogPreview){if(d.catalog_image_url){catalogPreview.src=d.catalog_image_url;catalogPreview.style.display="block";}else{catalogPreview.removeAttribute("src");catalogPreview.style.display="none";}}
   document.getElementById("storyScheduleTimes").textContent=(d.schedule_times||[]).join(" · ")+" · Horário de Brasília"+(d.feed_enabled===false?" · robô do Feed pausado":"");
   document.getElementById("storyRobotStatus").textContent=d.enabled?"Robô de Stories ativado":"Robô de Stories pausado";
   const catalogLabel=d.catalog_status==="published"?"publicado":d.catalog_status==="disabled"?"desativado":"pendente";document.getElementById("storyLastRun").textContent="Hoje: "+(d.feed_posts_today||0)+" vídeos no Feed · "+(d.stories_published||0)+" Stories publicados · "+(d.stories_pending||0)+" pendentes · Catálogo "+catalogLabel+(d.last_run_at?" · Última verificação: "+new Date(d.last_run_at).toLocaleString("pt-BR"):"");
@@ -598,15 +600,33 @@ async function saveStorySettings(){
  }catch(e){status.textContent="Erro: "+e.message;console.error(e);}
  finally{btn.disabled=false;}
 }
+async function uploadStoryCatalog(){
+ const input=document.getElementById("storyCatalogFile"),btn=document.getElementById("storyCatalogUploadBtn"),status=document.getElementById("storyCatalogUploadStatus"),code=storyManualCode();
+ const file=input?.files?.[0];
+ if(!code){status.textContent="Informe o código de autorização uma vez.";return;}
+ if(!file){status.textContent="Escolha a imagem do catálogo.";return;}
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){status.textContent="Use JPG, PNG ou WebP.";return;}
+ if(file.size>5*1024*1024){status.textContent="A imagem deve ter até 5 MB.";return;}
+ btn.disabled=true;status.textContent="Hospedando imagem…";
+ try{
+  const r=await fetch(STORY_API+"?action=upload-catalog",{method:"POST",headers:{"Content-Type":file.type,"x-manual-token":code},body:file,cache:"no-store"});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha ao hospedar catálogo.");
+  const preview=document.getElementById("storyCatalogPreview");preview.src=d.catalog_image_url;preview.style.display="block";
+  status.textContent="Imagem hospedada e definida como catálogo diário.";
+  await loadStorySettings();
+ }catch(e){status.textContent="Erro: "+e.message;console.error(e);}
+ finally{btn.disabled=false;}
+}
 async function runStoryManual(){
  const btn=document.getElementById("storyManualPublishBtn"),status=document.getElementById("storyManualStatus"),code=storyManualCode();
  if(!code){status.textContent="Informe o código de autorização.";return;}
- if(!confirm("Confirmar publicação de um Story real no Instagram? O catálogo pode ser publicado primeiro."))return;
- btn.disabled=true;status.textContent="Preparando publicação…";
+ if(!confirm("Atenção: serão publicados agora o catálogo e todos os vídeos do Feed de hoje que ainda não constam como publicados nos Stories. Isso pode repetir conteúdo que já esteja visível no Instagram. Confirmar?"))return;
+ btn.disabled=true;status.textContent="Preparando catálogo e vídeos…";
  try{
-  const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run",allow_manual:true}),cache:"no-store"});
+  const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run_all",allow_manual:true}),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na publicação manual.");
-  status.textContent=d.catalog?.status==="published"?"Catálogo publicado. Toque novamente para publicar o próximo vídeo.":d.story?.status==="published"?"Story publicado com sucesso.":d.skipped||d.note||"Execução concluída.";
+  const total=d.videos_published||0;
+  status.textContent=(d.catalog?.status==="published"?"Catálogo publicado. ":"Catálogo já estava registrado. ")+total+" vídeo(s) publicado(s) nesta execução.";
   await loadStorySettings();
  }catch(e){status.textContent="Erro: "+e.message;console.error(e);}
  finally{btn.disabled=false;}
