@@ -633,7 +633,7 @@ async function runStoryManual(){
  try{
   for(let step=0;step<4;step++){
    status.textContent="Etapa "+(step+1)+"/4 · enviando catálogo ou próximo vídeo…";
-   const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run",allow_manual:true}),cache:"no-store"});
+   const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({mode:"run",allow_manual:true,manual_token:code}),cache:"no-store"});
    const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na etapa "+(step+1)+".");
    completedCalls++;
    if(d.skipped==="catalog_confirmation_pending"||d.skipped==="story_confirmation_pending"||d.story?.skipped==="story_confirmation_pending"){
