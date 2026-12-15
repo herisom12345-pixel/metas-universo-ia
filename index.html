@@ -215,7 +215,7 @@
  <p class="sub">O catálogo será publicado primeiro. Depois, o robô publica até 3 vídeos do dia, cada um com no máximo 59 segundos. Os horários são lidos automaticamente da programação do Feed.</p>
  <div class="management-summary"><h3>Catálogo diário · hospedar ou trocar imagem</h3><p class="sub">A imagem escolhida será usada como primeira publicação dos Stories todos os dias. Você poderá substituí-la aqui quando quiser.</p><input id="storyCatalogFile" type="file" accept="image/jpeg,image/png,image/webp"><div class="actions"><button class="btn" type="button" id="storyCatalogUploadBtn" onclick="uploadStoryCatalog()">Hospedar imagem do catálogo</button><span class="pill" id="storyCatalogUploadStatus">Nenhuma alteração nesta etapa.</span></div><img id="storyCatalogPreview" alt="Prévia do catálogo diário" style="display:none;max-width:180px;width:100%;height:auto;border-radius:12px;border:1px solid #39445c;margin-top:10px"></div>
  <div class="actions"><button class="btn primary" id="saveStorySettingsBtn" onclick="saveStorySettings()">Salvar Stories</button><button class="btn" onclick="loadStorySettings()">↻ Recarregar</button><span class="pill" id="storySettingsStatus">Carregando configuração…</span></div>
- <div class="management-summary"><h3>Publicação manual de teste</h3><p>Publica primeiro o catálogo (se marcado) e, nas próximas solicitações, o próximo vídeo pendente. Não altera o Feed nem liga a rotina automática.</p>
+ <div class="management-summary"><h3>Publicação manual de teste</h3><p>Publica o catálogo e todos os vídeos do Feed de hoje que ainda não foram publicados nos Stories. Conteúdos já confirmados como publicados são ignorados para evitar duplicidade.</p>
  <label class="settings-field">Autorização do Stories<input id="storyManualCode" type="password" autocomplete="off" oninput="storyManualCode()" placeholder="Informe uma vez neste aparelho"><small class="sub">Depois de informar, a autorização fica salva neste aparelho. Use somente em dispositivo pessoal.</small></label><button class="btn" type="button" onclick="clearStoryManualAuthorization()">Esquecer autorização deste aparelho</button>
  <div class="actions"><button class="btn primary" id="storyManualPublishBtn" onclick="runStoryManual()">Publicar catálogo + 3 vídeos agora</button></div><p class="sub" id="storyManualStatus">Aguardando comando manual.</p></div>
  <p class="sub" id="storyLastRun">Nenhuma execução registrada.</p>
@@ -549,6 +549,8 @@ async function saveAutomationSettings(){const ids=["automationTime1","automation
 
 async function loadStorySettings(){
  const status=document.getElementById("storySettingsStatus");
+ // Reidrata o campo de autorização a partir do armazenamento persistente do navegador.
+ storyManualCode();
  try{
   status.textContent="Consultando…";
   const r=await fetch(STORY_API+"?action=settings",{cache:"no-store"});
