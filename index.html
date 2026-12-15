@@ -411,7 +411,7 @@ function renderHeatmaps(){
 function renderMonthlyEvolution(){
  const build=(targetId,metric,colorA,colorB,unit)=>{
   const target=document.getElementById(targetId);if(!target)return;
-  const sorted=metrics.slice().filter(r=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+  const sorted=metrics.slice().filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
   const monthMap=new Map();
   sorted.forEach((row,index)=>{
    const key=String(row.metric_date).slice(0,7);
