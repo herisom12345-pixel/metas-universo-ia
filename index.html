@@ -629,7 +629,7 @@ async function runStoryManual(){
  if(!code){status.textContent="Informe o código de autorização uma vez.";return;}
  if(!confirm("Serão publicados o catálogo (se ainda não publicado) e até 3 vídeos do Feed que ainda não constam como publicados nos Stories. Cada publicação será enviada separadamente para evitar timeout e duplicidade. Confirmar?"))return;
  btn.disabled=true;
- let catalogPublished=false,videosPublished=0,completedCalls=0;
+ let catalogPublished=false,videosPublished=0,completedCalls=0,stoppedReason="";
  try{
   for(let step=0;step<4;step++){
    status.textContent="Etapa "+(step+1)+"/4 · enviando catálogo ou próximo vídeo…";
@@ -637,7 +637,7 @@ async function runStoryManual(){
    const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na etapa "+(step+1)+".");
    completedCalls++;
    if(d.skipped==="catalog_confirmation_pending"||d.skipped==="story_confirmation_pending"||d.story?.skipped==="story_confirmation_pending"){
-    status.textContent="A Meta ainda está confirmando uma publicação. Parei para evitar duplicidade. Atualize o status antes de tentar novamente.";
+    stoppedReason="A Meta ainda está confirmando uma publicação. Parei para evitar duplicidade. Atualize o status antes de tentar novamente.";
     break;
    }
    if(d.catalog?.status==="published"){
@@ -659,7 +659,7 @@ async function runStoryManual(){
    if(d.skipped){status.textContent="Sequência interrompida: "+d.skipped;break;}
    if(!d.story&&!d.catalog){status.textContent="Nenhum novo Story pendente.";break;}
   }
-  status.textContent=(catalogPublished?"Catálogo publicado. ":"Catálogo já estava registrado. ")+videosPublished+" vídeo(s) publicado(s) nesta sequência."+(completedCalls===4?"":"");
+  status.textContent=stoppedReason||(catalogPublished?"Catálogo publicado. ":"Catálogo já estava registrado. ")+videosPublished+" vídeo(s) publicado(s) nesta sequência.";
   await loadStorySettings();
  }catch(e){status.textContent="Interrompido após "+videosPublished+" vídeo(s): "+e.message+"; os já confirmados não serão repetidos.";console.error(e);try{await loadStorySettings();}catch(_){}}
  finally{btn.disabled=false;}
