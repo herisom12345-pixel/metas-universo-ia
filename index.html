@@ -569,6 +569,7 @@ function storyManualCode(){
    sessionStorage.setItem("story_manual_authorization",value);
   }else{
    value=localStorage.getItem("story_manual_authorization")||sessionStorage.getItem("story_manual_authorization")||"";
+   if(value && !localStorage.getItem("story_manual_authorization"))localStorage.setItem("story_manual_authorization",value);
   }
  }catch(e){
   try{value=value||sessionStorage.getItem("story_manual_authorization")||"";}catch(_){}
