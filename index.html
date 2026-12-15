@@ -155,6 +155,25 @@
 .orders-end-card{grid-column:1/-1;border-color:#4b4479;background:linear-gradient(120deg,#282147,#171a30)}
 .orders-end-card .mg-main{font-size:clamp(22px,4vw,30px);color:#c8bbff}
 @media(max-width:650px){.monthly-goals-form,.goal-suggestions{grid-template-columns:1fr}.monthly-goals-head{align-items:stretch}.monthly-goal-month{max-width:none}.goal-suggestion{padding:11px}.orders-end-card{grid-column:auto}}
+
+/* Gráficos mensais de evolução */
+.monthly-evolution-panel{margin-top:16px;padding:19px;background:linear-gradient(145deg,#1b1d35,#111525);border-color:#3a3e60;overflow:hidden}
+.monthly-evolution-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.monthly-evolution-head h3{font-size:16px;margin:5px 0 4px;letter-spacing:-.25px}
+.monthly-evolution-head p{font-size:11px;color:var(--muted);margin:0}
+.monthly-evolution-kicker{font-size:9px;letter-spacing:1.25px;font-weight:900;color:#c3b4ff}
+.views-kicker{color:#8ce5f0}
+.monthly-evolution-icon{width:39px;height:39px;flex:0 0 39px;border-radius:13px;display:grid;place-items:center;background:#9c83ff20;border:1px solid #9c83ff55;color:#c6b9ff;font-size:22px}
+.views-evolution-icon{background:#66d9e820;border-color:#66d9e855;color:#9ceaf2}
+.monthly-evolution-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;color:var(--muted);font-size:10px}
+.monthly-evolution-legend span{display:inline-flex;align-items:center;gap:6px}
+.evolution-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.total-followers-dot{background:#9c83ff}.average-followers-dot{background:#e6a2dc}
+.total-views-dot{background:#45c4dd}.average-views-dot{background:#8ce5f0}
+.monthly-evolution-chart{width:100%;overflow-x:auto;overflow-y:hidden;margin-top:9px;scrollbar-width:thin;scrollbar-color:#4a5072 transparent}
+.monthly-evolution-chart svg{display:block;width:100%;min-width:340px;height:auto;max-height:300px}
+.monthly-evolution-note{font-size:9px;color:#8992b2;line-height:1.5;margin-top:6px}
+@media(max-width:520px){.monthly-evolution-panel{padding:15px}.monthly-evolution-head h3{font-size:15px}.monthly-evolution-chart svg{min-width:340px}}
 </style>
 </head>
 <body><main class="wrap">
@@ -173,6 +192,16 @@
 <section class="panel chart-panel heatmap-panel"><h3>Publicações</h3><div class="sub">Meta diária: 3 publicações</div><div id="postsHeatmap"></div></section>
 <section class="weekly-goals-history" id="weeklyGoalsHistory" aria-live="polite"><h3 id="weeklyGoalsTitle">Metas da semana</h3><details id="weeklyGoalsDetails"><summary>Ver desempenho das semanas do mês</summary><div class="weekly-goals-weeks" id="weeklyGoalsWeeks"></div></details></section>
 </div>
+</section>
+<section class="panel monthly-evolution-panel">
+ <div class="monthly-evolution-head"><div><span class="monthly-evolution-kicker">EVOLUÇÃO HISTÓRICA</span><h3>Seguidores conquistados por mês</h3><p>Total acumulado no mês e média por dia.</p></div><span class="monthly-evolution-icon followers-evolution-icon">↗</span></div>
+ <div class="monthly-evolution-legend"><span><i class="evolution-dot total-followers-dot"></i>Total do mês</span><span><i class="evolution-dot average-followers-dot"></i>Média por dia</span></div>
+ <div id="monthlyFollowersEvolution" class="monthly-evolution-chart"></div>
+</section>
+<section class="panel monthly-evolution-panel">
+ <div class="monthly-evolution-head"><div><span class="monthly-evolution-kicker views-kicker">EVOLUÇÃO HISTÓRICA</span><h3>Visualizações por mês</h3><p>Total de visualizações no mês e média por dia.</p></div><span class="monthly-evolution-icon views-evolution-icon">◉</span></div>
+ <div class="monthly-evolution-legend"><span><i class="evolution-dot total-views-dot"></i>Total do mês</span><span><i class="evolution-dot average-views-dot"></i>Média por dia</span></div>
+ <div id="monthlyViewsEvolution" class="monthly-evolution-chart"></div>
 </section>
 <section id="managementTab" hidden><div class="management-hero"><div class="eyebrow">VISÃO EXECUTIVA · UNIVERSO IA</div><h2>Como está o seu Instagram?</h2><p>Uma leitura direta dos três pilares do perfil. Veja o que está evoluindo, onde precisa agir e qual indicador merece atenção agora.</p></div><div class="section"><h2>Diagnóstico dos indicadores</h2><span class="hint">Comparação com as metas atuais</span></div><div class="management-grid"><article class="management-card followers" id="managementFollowers"></article><article class="management-card views" id="managementViews"></article><article class="management-card posts" id="managementPosts"></article></div><section class="management-summary" id="managementVerdict"><h3>Resumo gerencial</h3><p>Carregando avaliação dos dados sincronizados…</p></section><p class="mg-foot">A avaliação usa os registros que a Meta disponibilizou e as metas configuradas: +10 seguidores e 3.500 visualizações por semana; +40 seguidores e 15.000 visualizações por mês; 3 postagens por dia. Sem dados suficientes, o painel sinaliza isso em vez de presumir resultados.</p></section>
 <section id="rankingTab" hidden><div class="ranking-hero"><div class="eyebrow">LIGA UNIVERSO IA · TEMPORADA ATUAL</div><h2>🏆 Ranking dos Posts</h2><p>Disputa entre as publicações do seu Instagram. Cada post entra em campo com seus números reais de visualizações, comentários e curtidas.</p></div><div class="ranking-tabs"><button class="active" data-ranking="general" onclick="showRanking('general')">🏆 Geral</button><button data-ranking="views" onclick="showRanking('views')">👁 Views</button><button data-ranking="comments" onclick="showRanking('comments')">💬 Comentários</button><button data-ranking="likes" onclick="showRanking('likes')">❤️ Curtidas</button></div><div id="rankingLeague"></div><p class="league-note" id="rankingNote">O ranking considera até 30 publicações recentes retornadas pela Meta. O geral calcula uma pontuação equilibrada: média do desempenho relativo em views, comentários e curtidas. Atualização ao abrir esta aba e automaticamente a cada 15 minutos. Publicações sem métrica de visualizações não recebem valor inventado.</p></section>
@@ -376,7 +405,62 @@ function renderHeatmaps(){
  build("viewsHeatmap",monthlyGoal.views,GOALS.week.views,"views",dailyViews,r=>r.raw?.views_month!==null&&r.raw?.views_month!==undefined||r.views!==null&&r.views!==undefined);
  build("postsHeatmap",monthlyGoal.posts,GOALS.daily.posts*7,"posts",displayPosts,r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined);
  renderHeatmapGoalChecks();
+ renderMonthlyEvolution();
 }
+
+function renderMonthlyEvolution(){
+ const build=(targetId,metric,colorA,colorB,unit)=>{
+  const target=document.getElementById(targetId);if(!target)return;
+  const sorted=metrics.slice().filter(r=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+  const monthMap=new Map();
+  sorted.forEach((row,index)=>{
+   const key=String(row.metric_date).slice(0,7);
+   if(!monthMap.has(key))monthMap.set(key,{key,rows:[],firstIndex:index});
+   monthMap.get(key).rows.push(row);
+  });
+  const months=[...monthMap.values()].map(group=>{
+   const first=group.rows[0],last=group.rows[group.rows.length-1];
+   const [year,month]=group.key.split("-").map(Number),daysInMonth=new Date(year,month,0).getDate();
+   const today=new Date(),isCurrent=group.key===today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0");
+   const days=isCurrent?today.getDate():daysInMonth;
+   let total=0;
+   if(metric==="followers"){
+    const previous=sorted.filter(r=>r.metric_date<group.key+"-01").slice(-1)[0];
+    const baseline=Number(previous?.followers_count??INITIAL_FOLLOWERS);
+    total=Math.max(0,Number(last.followers_count||0)-baseline);
+   }else{
+    let previous=0;
+    group.rows.forEach(row=>{
+     const current=Number(row.raw?.views_month??row.views??0);
+     total+=Math.max(0,current-previous);
+     previous=current;
+    });
+   }
+   return {key:group.key,label:new Date(year,month-1,1,12).toLocaleDateString("pt-BR",{month:"short",year:"2-digit"}).replace(".",""),total,average:days?total/days:0,days};
+  });
+  if(!months.length){target.innerHTML='<div class="chart-empty">Os dados mensais aparecerão aqui conforme o histórico for atualizado.</div>';return;}
+  const W=Math.max(560,months.length*76+70),H=258,L=16,R=16,T=35,B=43,pw=W-L-R,ph=H-T-B,slot=pw/months.length;
+  const maxTotal=Math.max(1,...months.map(x=>x.total)),maxAvg=Math.max(1,...months.map(x=>x.average));
+  const bar=Math.max(9,Math.min(23,slot*.27));let out='';
+  for(let k=0;k<=3;k++){const y=T+ph*k/3;out+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#303550" stroke-dasharray="3 5"/>';}
+  months.forEach((m,i)=>{
+   const center=L+slot*i+slot/2,gap=Math.max(3,slot*.045);
+   const h1=m.total/maxTotal*(ph-15),h2=m.average/maxAvg*(ph-15);
+   const x1=center-bar-gap/2,x2=center+gap/2;
+   const y1=T+ph-h1,y2=T+ph-h2;
+   const valueLabel=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:metric==="followers"?0:1});
+   out+='<rect x="'+x1+'" y="'+y1+'" width="'+bar+'" height="'+Math.max(2,h1)+'" rx="5" fill="'+colorA+'"><title>'+m.label+': '+fmt(m.total)+' '+unit+'</title></rect>';
+   out+='<rect x="'+x2+'" y="'+y2+'" width="'+bar+'" height="'+Math.max(2,h2)+'" rx="5" fill="'+colorB+'"><title>'+m.label+': '+valueLabel(m.average)+' '+unit+'/dia</title></rect>';
+   out+='<text x="'+(x1+bar/2)+'" y="'+Math.max(13,y1-7)+'" text-anchor="middle" fill="#f5f6ff" font-size="'+(months.length>9?9:10)+'" font-weight="800">'+compact(m.total)+'</text>';
+   out+='<text x="'+(x2+bar/2)+'" y="'+Math.max(13,y2-7)+'" text-anchor="middle" fill="#dce3f7" font-size="'+(months.length>9?8:9)+'" font-weight="750">'+valueLabel(m.average)+'</text>';
+   out+='<text x="'+center+'" y="'+(H-17)+'" text-anchor="middle" fill="#a4abc5" font-size="10">'+m.label+'</text>';
+  });
+  target.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Comparativo mensal de '+unit+' total e média diária">'+out+'</svg><div class="monthly-evolution-note">Em cada mês: barra maior = total mensal; barra ao lado = média diária. As alturas são normalizadas separadamente para facilitar a leitura. Média calculada pelos dias corridos do mês (mês atual até hoje).</div>';
+ };
+ build("monthlyFollowersEvolution","followers","#9278f4","#d99bd8","seguidores");
+ build("monthlyViewsEvolution","views","#36b8d4","#8ce5f0","views");
+}
+
 function renderHeatmapGoalChecks(){
  const now=new Date();now.setHours(0,0,0,0);
  const monthStart=new Date(now.getFullYear(),now.getMonth(),1,12);
