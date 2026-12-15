@@ -607,9 +607,14 @@ async function uploadStoryCatalog(){
  if(!file){status.textContent="Escolha a imagem do catálogo.";return;}
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){status.textContent="Use JPG, PNG ou WebP.";return;}
  if(file.size>5*1024*1024){status.textContent="A imagem deve ter até 5 MB.";return;}
- btn.disabled=true;status.textContent="Hospedando imagem…";
+ btn.disabled=true;status.textContent="Preparando e hospedando imagem…";
  try{
-  const r=await fetch(STORY_API+"?action=upload-catalog",{method:"POST",headers:{"Content-Type":file.type,"x-manual-token":code},body:file,cache:"no-store"});
+  const bitmap=await createImageBitmap(file),canvas=document.createElement("canvas");
+  canvas.width=bitmap.width;canvas.height=bitmap.height;
+  const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
+  const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Não foi possível converter a imagem.")),"image/jpeg",0.9));
+  if(jpeg.size>5*1024*1024)throw new Error("A imagem convertida ultrapassou 5 MB.");
+  const r=await fetch(STORY_API+"?action=upload-catalog",{method:"POST",headers:{"Content-Type":"image/jpeg","x-manual-token":code},body:jpeg,cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha ao hospedar catálogo.");
   const preview=document.getElementById("storyCatalogPreview");preview.src=d.catalog_image_url;preview.style.display="block";
   status.textContent="Imagem hospedada e definida como catálogo diário.";
@@ -625,8 +630,8 @@ async function runStoryManual(){
  try{
   const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run_all",allow_manual:true}),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na publicação manual.");
-  const total=d.videos_published||0;
-  status.textContent=(d.catalog?.status==="published"?"Catálogo publicado. ":"Catálogo já estava registrado. ")+total+" vídeo(s) publicado(s) nesta execução.";
+  const total=d.videos_published||0,failed=d.videos_failed||0;
+  status.textContent=(d.catalog?.status==="published"?"Catálogo publicado. ":"Catálogo já estava registrado. ")+total+" vídeo(s) publicado(s)"+(failed?" · "+failed+" falhou/falharam":"")+" nesta execução.";
   await loadStorySettings();
  }catch(e){status.textContent="Erro: "+e.message;console.error(e);}
  finally{btn.disabled=false;}
