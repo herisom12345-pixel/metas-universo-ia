@@ -626,16 +626,42 @@ async function uploadStoryCatalog(){
 }
 async function runStoryManual(){
  const btn=document.getElementById("storyManualPublishBtn"),status=document.getElementById("storyManualStatus"),code=storyManualCode();
- if(!code){status.textContent="Informe o código de autorização.";return;}
- if(!confirm("Atenção: serão publicados agora o catálogo e todos os vídeos do Feed de hoje que ainda não constam como publicados nos Stories. Isso pode repetir conteúdo que já esteja visível no Instagram. Confirmar?"))return;
- btn.disabled=true;status.textContent="Preparando catálogo e vídeos…";
+ if(!code){status.textContent="Informe o código de autorização uma vez.";return;}
+ if(!confirm("Serão publicados o catálogo (se ainda não publicado) e até 3 vídeos do Feed que ainda não constam como publicados nos Stories. Cada publicação será enviada separadamente para evitar timeout e duplicidade. Confirmar?"))return;
+ btn.disabled=true;
+ let catalogPublished=false,videosPublished=0,completedCalls=0;
  try{
-  const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run_all",allow_manual:true}),cache:"no-store"});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na publicação manual.");
-  const total=d.videos_published||0,failed=d.videos_failed||0;
-  status.textContent=(d.catalog?.status==="published"?"Catálogo publicado. ":"Catálogo já estava registrado. ")+total+" vídeo(s) publicado(s)"+(failed?" · "+failed+" falhou/falharam":"")+" nesta execução.";
+  for(let step=0;step<4;step++){
+   status.textContent="Etapa "+(step+1)+"/4 · enviando catálogo ou próximo vídeo…";
+   const r=await fetch(STORY_API,{method:"POST",headers:{"Content-Type":"application/json","x-manual-token":code},body:JSON.stringify({mode:"run",allow_manual:true}),cache:"no-store"});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha na etapa "+(step+1)+".");
+   completedCalls++;
+   if(d.skipped==="catalog_confirmation_pending"||d.skipped==="story_confirmation_pending"||d.story?.skipped==="story_confirmation_pending"){
+    status.textContent="A Meta ainda está confirmando uma publicação. Parei para evitar duplicidade. Atualize o status antes de tentar novamente.";
+    break;
+   }
+   if(d.catalog?.status==="published"){
+    catalogPublished=true;
+    status.textContent="Catálogo publicado. Preparando os vídeos…";
+    continue;
+   }
+   if(d.story?.status==="published"){
+    videosPublished++;
+    status.textContent="Vídeo "+videosPublished+" publicado. Continuando a sequência…";
+    continue;
+   }
+   if(d.skipped==="no_pending_story_videos"||d.story?.skipped==="no_pending_story_videos")break;
+   if(d.story?.skipped==="story_already_published")continue;
+   if(d.catalog?.skipped==="catalog_already_published"&&!d.story&&!d.skipped){
+    status.textContent="Catálogo já publicado; verificando o próximo vídeo…";
+    continue;
+   }
+   if(d.skipped){status.textContent="Sequência interrompida: "+d.skipped;break;}
+   if(!d.story&&!d.catalog){status.textContent="Nenhum novo Story pendente.";break;}
+  }
+  status.textContent=(catalogPublished?"Catálogo publicado. ":"Catálogo já estava registrado. ")+videosPublished+" vídeo(s) publicado(s) nesta sequência."+(completedCalls===4?"":"");
   await loadStorySettings();
- }catch(e){status.textContent="Erro: "+e.message;console.error(e);}
+ }catch(e){status.textContent="Interrompido após "+videosPublished+" vídeo(s): "+e.message+"; os já confirmados não serão repetidos.";console.error(e);try{await loadStorySettings();}catch(_){}}
  finally{btn.disabled=false;}
 }
 function pushKeyBytes(value){const pad="=".repeat((4-value.length%4)%4);const raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
