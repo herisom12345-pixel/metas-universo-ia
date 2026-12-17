@@ -612,7 +612,7 @@ let mgPeriod="week";
 function setPeriod(p){mgPeriod=p;["day","week","month"].forEach(k=>{const b=document.getElementById("period"+k[0].toUpperCase()+k.slice(1));if(b)b.classList.toggle("active",k===p);});renderManagement();}
 
 function managementSeries(field){
- const rows=metrics.slice().filter(r=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ const rows=metrics.slice().filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
  return rows.map((r,i)=>{
   const prev=rows[i-1];let value=null;
   if(field==="followers")value=prev?Math.max(0,Number(r.followers_count||0)-Number(prev.followers_count||0)):null;
@@ -670,10 +670,10 @@ function chartBuckets(field){
 }
 function mgChart(elId,field,opts){
  const today=dateKey(new Date()),data=chartBuckets(field),daily=mgPeriod==="day";
- const H=248,baseY=192,topY=42,plotH=baseY-topY,avail=(document.getElementById(elId).clientWidth||392)-32;
- let colW=58,W=Math.max(360,data.length*colW+16);
- if(!daily){W=Math.max(320,avail);colW=(W-16)/data.length;}
- const slot=colW,barW=daily?38:Math.min(64,Math.max(40,colW*.58));
+ const H=248,baseY=192,topY=42,plotH=baseY-topY,avail=Math.max(280,(document.getElementById(elId).clientWidth||392)-32);
+ let W=Math.max(avail,data.length*58+16),colW=(W-16)/Math.max(1,data.length);
+ if(!daily){W=avail;colW=(W-16)/Math.max(1,data.length);}
+ const slot=colW,barW=daily?Math.min(54,Math.max(38,slot*.62)):Math.min(64,Math.max(40,slot*.58));
  const sorted=data.map(d=>d.v).filter(v=>v!==null&&v!==undefined&&v>0).sort((a,b)=>b-a);
  const maxVal=sorted[0]||1,second=sorted[1]||0,goalMax=Math.max(1,...data.map(d=>d.goal||0));
  let cap=maxVal>second*2.2&&maxVal>goalMax*2?Math.max(second*1.6,goalMax*2.2):Math.max(maxVal*1.16,Math.min(goalMax*1.12,maxVal*1.9));
