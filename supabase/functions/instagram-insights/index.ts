@@ -192,14 +192,17 @@ Deno.serve(async (req: Request) => {
       };
       const viewsWeek = readTotal(weekInsights, "views");
       const viewsMonth = readTotal(monthInsights, "views");
+      const todayCached = (cached || []).find((row: any) => row.metric_date === today);
+      const preservedRaw = todayCached?.raw && typeof todayCached.raw === "object" ? todayCached.raw : {};
       const rows = [{
         instagram_user_id: connection.instagram_user_id,
         metric_date: today,
         followers_count: profile.followers_count ?? null,
         views: viewsMonth,
-        reach: null,
-        profile_views: null,
-        raw: { views_week: viewsWeek, views_month: viewsMonth },
+        reach: todayCached?.reach ?? null,
+        profile_views: todayCached?.profile_views ?? null,
+        // Mantém rankings, publicações e demais métricas já coletadas.
+        raw: { ...preservedRaw, views_week: viewsWeek, views_month: viewsMonth },
         synced_at: new Date().toISOString(),
       }];
       if (rows.length) {
