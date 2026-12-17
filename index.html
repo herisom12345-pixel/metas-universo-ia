@@ -765,7 +765,16 @@ function campMatches(){
  const own=(championshipData.own||[]).map(x=>{const m=map.get(String(x.id));return m?{...m,...x,day:campDateKey(x.timestamp||m.timestamp)}:null}).filter(x=>x&&campMonthKey(x.day)===month);
  const rival=(championshipData.media||[]).filter(x=>!ids.has(String(x.id))).map(x=>({...x,day:campDateKey(x.timestamp),series:campSeries(x.caption)})).filter(x=>campMonthKey(x.day)===month);
  const days=[...new Set([...own.map(x=>x.day),...rival.map(x=>x.day)])].sort(),out=[];
- days.forEach(day=>{const a=own.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||""))),b=rival.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||"")));for(let i=0;i<Math.min(a.length,b.length);i++){const left=a[i],right=b[i],ready=left.views!==null&&left.views!==undefined&&right.views!==null&&right.views!==undefined,cmp=ready?campCompare(left,right):null;out.push({day,index:i+1,left,right,ready,result:!ready?"pending":cmp>0?"universo":cmp<0?"rival":"draw",series:right.series||campSeries(left.caption)})}});
+ days.forEach(day=>{
+ const a=own.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||"")));
+ const b=rival.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||"")));
+ const shared=b.length>=2?(String(b[0].caption||"").match(/#[\\p{L}\\p{N}_]+/gu)||[]).filter(tag=>b.every(v=>(String(v.caption||"").toLocaleLowerCase("pt-BR").includes(tag.toLocaleLowerCase("pt-BR"))))):[];
+ const continued=b.some(v=>/parte\\s*2/i.test(String(v.caption||"")))&&b.some(v=>/parte\\s*3/i.test(String(v.caption||"")));
+ const specific=shared.find(tag=>!["#historiasreais","#sobrevivencia","#amazonia","#fatosreais","#universoia","#curiosidades","#inteligenciaartificial","#ia","#ai","#tecnologia"].includes(tag.toLocaleLowerCase("pt-BR")));
+ const seriesName=continued&&specific?specific.slice(1).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,x=>x.toUpperCase()):"";
+ if(seriesName)b.forEach(v=>v.series=seriesName);
+ for(let i=0;i<Math.min(a.length,b.length);i++){const left=a[i],right=b[i],ready=left.views!==null&&left.views!==undefined&&right.views!==null&&right.views!==undefined,cmp=ready?campCompare(left,right):null;out.push({day,index:i+1,left,right,ready,result:!ready?"pending":cmp>0?"universo":cmp<0?"rival":"draw",series:right.series||campSeries(left.caption)})}
+});
  out.forEach(m=>m.seriesCount=m.series?out.filter(x=>x.day===m.day&&x.series===m.series).length:0);
  return {matches:out,own,rival,month};
 }
