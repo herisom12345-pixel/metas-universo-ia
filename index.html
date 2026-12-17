@@ -764,7 +764,7 @@ function campMatches(){
  const month=document.getElementById("championshipMonth")?.value||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).format(new Date());
  const own=(championshipData.own||[]).map(x=>{const m=map.get(String(x.id));return m?{...m,...x,day:campDateKey(x.timestamp||m.timestamp)}:null}).filter(x=>x&&campMonthKey(x.day)===month);
  const rival=(championshipData.media||[]).filter(x=>!ids.has(String(x.id))).map(x=>({...x,day:campDateKey(x.timestamp),series:campSeries(x.caption)})).filter(x=>campMonthKey(x.day)===month);
- const days=[...new Set([...own.map(x=>x.day),...rival.map(x=>x.day)])].sort(),out=[];
+ const days=[...new Set(own.map(x=>x.day))].sort(),out=[];
  days.forEach(day=>{
  const a=own.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||"")));
  const b=rival.filter(x=>x.day===day).sort((x,y)=>String(x.timestamp||"").localeCompare(String(y.timestamp||"")));
@@ -773,7 +773,13 @@ function campMatches(){
  const specific=shared.find(tag=>!["#historiasreais","#sobrevivencia","#amazonia","#fatosreais","#universoia","#curiosidades","#inteligenciaartificial","#ia","#ai","#tecnologia"].includes(tag.toLocaleLowerCase("pt-BR")));
  const seriesName=continued&&specific?specific.slice(1).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,x=>x.toUpperCase()):"";
  if(seriesName)b.forEach(v=>v.series=seriesName);
- for(let i=0;i<Math.min(a.length,b.length);i++){const left=a[i],right=b[i],ready=left.views!==null&&left.views!==undefined&&right.views!==null&&right.views!==undefined,cmp=ready?campCompare(left,right):null;out.push({day,index:i+1,left,right,ready,result:!ready?"pending":cmp>0?"universo":cmp<0?"rival":"draw",series:right.series||campSeries(left.caption)})}
+ const paired=Math.min(a.length,b.length);
+ for(let i=0;i<paired;i++){const left=a[i],right=b[i],ready=left.views!==null&&left.views!==undefined&&right.views!==null&&right.views!==undefined,cmp=ready?campCompare(left,right):null;out.push({day,index:i+1,left,right,ready,result:!ready?"pending":cmp>0?"universo":cmp<0?"rival":"draw",series:right.series||campSeries(left.caption)})}
+ // Cada publicação nossa sem adversário correspondente é vitória por W.O.
+ for(let i=paired;i<a.length;i++){
+  const left=a[i],right={caption:"W.O. — nenhuma publicação adversária neste dia",views:0,likes:0,comments:0,shares:0,permalink:null};
+  out.push({day,index:i+1,left,right,ready:true,result:"universo",w_o:true,series:""});
+ }
 });
  out.forEach(m=>m.seriesCount=m.series?out.filter(x=>x.day===m.day&&x.series===m.series).length:0);
  return {matches:out,own,rival,month};
@@ -796,8 +802,8 @@ function renderChampionship(){
  const days=[...new Set(matches.map(m=>m.day))].sort().reverse();
  el.innerHTML=days.map(day=>{const daily=matches.filter(m=>m.day===day);return '<div class="section"><h2>Rodada '+shortDate(new Date(day+"T12:00:00"))+'</h2><span class="hint">'+daily.length+' duelo(s)</span></div>'+daily.map((m,i)=>{
  const banner=m.series&&m.seriesCount>1&&(i===0||daily[i-1]?.series!==m.series)?'<div class="camp-series-label">🎬 Série: '+escapeHtml(m.series)+' · '+m.seriesCount+' partes, cada parte vale uma partida</div>':"";
- const side=(x,k)=>'<div class="camp-side '+(k==="rival"?"right ":"")+(m.ready&&m.result===k?"win":"")+'"><small>'+(k==="universo"?"✦ Universo IA":"◎ Outra IA")+(m.ready&&m.result===k?" · venceu":"")+'</small><b>'+(x.permalink&&String(x.permalink).startsWith("https://www.instagram.com/")?'<a class="league-link" href="'+x.permalink+'" target="_blank" rel="noopener">'+escapeHtml(campTitle(x.caption))+'</a>':escapeHtml(campTitle(x.caption)))+'</b><strong>'+campMetric(x.views)+'</strong><span>views · ❤️ '+campMetric(x.likes)+' · 💬 '+campMetric(x.comments)+' · ↗ '+campMetric(x.shares)+'</span></div>';
- const label=m.ready?(m.result==="draw"?"EMPATE · 1 PT CADA":m.result==="universo"?"UNIVERSO · 3 PTS":"OUTRA IA · 3 PTS"):"AGUARDANDO MÉTRICAS";
+ const side=(x,k)=>'<div class="camp-side '+(k==="rival"?"right ":"")+(m.ready&&m.result===k?"win":"")+'"><small>'+(k==="universo"?"✦ Universo IA":m.w_o?"◎ Outra IA · W.O.":"◎ Outra IA")+(m.ready&&m.result===k?" · venceu":"")+'</small><b>'+(x.permalink&&String(x.permalink).startsWith("https://www.instagram.com/")?'<a class="league-link" href="'+x.permalink+'" target="_blank" rel="noopener">'+escapeHtml(campTitle(x.caption))+'</a>':escapeHtml(campTitle(x.caption)))+'</b><strong>'+campMetric(x.views)+'</strong><span>views · ❤️ '+campMetric(x.likes)+' · 💬 '+campMetric(x.comments)+' · ↗ '+campMetric(x.shares)+'</span></div>';
+ const label=m.w_o?"W.O. · UNIVERSO +3 PTS":m.ready?(m.result==="draw"?"EMPATE · 1 PT CADA":m.result==="universo"?"UNIVERSO · 3 PTS":"OUTRA IA · 3 PTS"):"AGUARDANDO MÉTRICAS";
  return banner+'<div class="camp-duel">'+side(m.left,"universo")+'<div class="camp-vs">×<small>Duelo '+m.index+'</small><small>'+label+'</small></div>'+side(m.right,"rival")+'</div>';
  }).join("")}).join("");
 }
