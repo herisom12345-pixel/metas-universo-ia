@@ -249,6 +249,60 @@ Deno.serve(async (req: Request) => {
       const viewsMonth = readTotal(monthInsights, "views");
       const todayCached = (cached || []).find((row: any) => row.metric_date === today);
       const preservedRaw = todayCached?.raw && typeof todayCached.raw === "object" ? todayCached.raw : {};
+
+      // Atualiza o ranking com publicações reais e Insights individuais da Meta.
+      // Se a Meta não disponibilizar uma métrica para um post, ela permanece null
+      // (não inventamos zero) e o restante da sincronização continua normalmente.
+      let mediaRankings = Array.isArray(preservedRaw.media_rankings) ? preservedRaw.media_rankings : [];
+      try {
+        const mediaPage = await graph(connection.instagram_user_id + "/media", connection.access_token, {
+          fields: "id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count",
+          limit: "30",
+        });
+        const mediaItems = Array.isArray(mediaPage.data) ? mediaPage.data : [];
+        const collected: any[] = [];
+        for (let i = 0; i < mediaItems.length; i += 5) {
+          const batch = await Promise.all(mediaItems.slice(i, i + 5).map(async (media: any) => {
+            let insights: any = { data: [] };
+            try {
+              insights = await graph(String(media.id) + "/insights", connection.access_token, {
+                metric: "views,shares",
+              });
+            } catch (combinedError) {
+              // Mantém visualizações mesmo se a Meta rejeitar compartilhamentos
+              // para um formato específico ou ainda não tiver liberado esse dado.
+              try {
+                insights = await graph(String(media.id) + "/insights", connection.access_token, {
+                  metric: "views",
+                });
+              } catch (_) {
+                console.warn("Insights indisponíveis para a publicação", media.id);
+              }
+            }
+            const metric = (name: string) => {
+              const found = (insights.data || []).find((item: any) => item.name === name);
+              const value = found?.values?.[0]?.value ?? found?.total_value?.value ?? null;
+              return value === null || value === undefined ? null : Number(value);
+            };
+            return {
+              id: String(media.id),
+              caption: String(media.caption || ""),
+              media_type: media.media_type || media.media_product_type || "Post",
+              media_product_type: media.media_product_type || null,
+              permalink: media.permalink || null,
+              timestamp: media.timestamp || null,
+              views: metric("views"),
+              likes: media.like_count === undefined ? null : Number(media.like_count),
+              comments: media.comments_count === undefined ? null : Number(media.comments_count),
+              shares: metric("shares"),
+            };
+          }));
+          collected.push(...batch);
+        }
+        if (collected.length) mediaRankings = collected;
+      } catch (mediaError) {
+        console.error("Falha ao atualizar ranking de publicações:", mediaError instanceof Error ? mediaError.message : mediaError);
+      }
       const rows = [{
         instagram_user_id: connection.instagram_user_id,
         metric_date: today,
@@ -257,7 +311,7 @@ Deno.serve(async (req: Request) => {
         reach: todayCached?.reach ?? null,
         profile_views: todayCached?.profile_views ?? null,
         // Mantém rankings, publicações e demais métricas já coletadas.
-        raw: { ...preservedRaw, views_week: viewsWeek, views_month: viewsMonth },
+        raw: { ...preservedRaw, views_week: viewsWeek, views_month: viewsMonth, media_rankings: mediaRankings },
         synced_at: new Date().toISOString(),
       }];
       if (rows.length) {
