@@ -176,6 +176,20 @@
 @media(max-width:520px){.monthly-evolution-panel{padding:15px}.monthly-evolution-head h3{font-size:15px}.monthly-evolution-chart svg{min-width:340px}}
 
 .period-caption{font-size:11px;color:var(--muted);font-weight:800;margin:18px 2px 8px}.mg-chart{min-height:178px;padding:18px;background:linear-gradient(145deg,#181b31,#111322);border:1px solid var(--line);border-radius:18px;overflow:hidden}.mg-chart svg{display:block;width:100%;height:auto;max-height:260px}.mg-empty{padding:24px 8px;color:var(--muted);font-size:12px}.followers-daily{background:linear-gradient(145deg,#241c44,#15172a);border-color:#5b479e}.views-chart{background:linear-gradient(145deg,#142f40,#151d30);border-color:#32647d}.posts-chart{background:linear-gradient(145deg,#17372f,#151f2c);border-color:#326b57}.period-switch{display:flex;gap:6px;padding:5px;background:#101224;border:1px solid var(--line);border-radius:13px;margin:16px 0 4px}.period-switch button{flex:1;border:0;border-radius:9px;background:transparent;color:var(--muted);padding:11px;font-weight:850;font-size:13px;cursor:pointer}.period-switch button.active{background:linear-gradient(120deg,#7660db,#9e67b9);color:#fff}.camp-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.camp-team{padding:17px;border:1px solid var(--line);border-radius:16px;background:#15182b;min-width:0}.camp-team span{display:block;font-size:9px;letter-spacing:1px;color:var(--muted);font-weight:900}.camp-team strong{display:block;font-size:17px;margin:9px 0}.camp-team small{font-size:11px;line-height:1.5;color:var(--muted)}.camp-team.our{border-color:#6953a8;background:linear-gradient(145deg,#292047,#17172c)}.camp-team.rival{border-color:#347b95;background:linear-gradient(145deg,#15384a,#151d30)}@media(max-width:560px){.camp-overview{grid-template-columns:1fr}.period-switch button{font-size:11px;padding:10px 5px}}
+.mg-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mg-title{font-size:13px;font-weight:850;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.mg-cons{font-size:clamp(19px,5vw,25px);font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mg-cons small{font-size:12px;font-weight:750;color:var(--muted);letter-spacing:0}
+.mg-bar{height:6px;border-radius:99px;background:#262b47;margin:10px 0 2px;overflow:hidden}
+.mg-bar i{display:block;height:100%;border-radius:99px;transition:width .5s ease}
+.mg-note{font-size:11px;color:var(--muted);margin-top:7px}
+.mg-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#4a5072 transparent}
+.mg-scroll svg{display:block}
+.fd-svg text{fill:#9aa3c4;font-size:12px;font-family:inherit;font-weight:650}
+.fd-svg .fd-val{fill:#fff;font-weight:850;font-size:15px}
+.fd-svg .fd-goal-label{fill:#ffd18a;font-weight:850;font-size:12px}
+.fd-svg .fd-week-label{fill:#8f97ba;font-size:11px;font-weight:800;letter-spacing:.4px}
+
 </style>
 </head>
 <body><main class="wrap">
@@ -596,9 +610,103 @@ function managementCard(title,kicker,statusClass,status,actual,goal,percent,peri
 function managementGrade(actual,expected,hasData,inProgress=false){if(!hasData)return {cls:"warn",label:"Aguardando dados"};if(actual>=expected)return {cls:"good",label:"Bom ritmo"};if(inProgress)return {cls:"warn",label:"Em andamento"};if(actual>=expected*.7)return {cls:"warn",label:"Atenção"};return {cls:"bad",label:"Precisa melhorar"};}
 let mgPeriod="week";
 function setPeriod(p){mgPeriod=p;["day","week","month"].forEach(k=>{const b=document.getElementById("period"+k[0].toUpperCase()+k.slice(1));if(b)b.classList.toggle("active",k===p);});renderManagement();}
-function managementSeries(field){const rows=metrics.slice().filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));return rows.map((r,i)=>{const prev=rows[i-1];let value=null;if(field==="followers")value=prev?Math.max(0,Number(r.followers_count||0)-Number(prev.followers_count||0)):null;if(field==="views"){const cur=Number(r.raw?.views_month??r.views??0),before=prev&&prev.metric_date.slice(0,7)===r.metric_date.slice(0,7)?Number(prev.raw?.views_month??prev.views??0):0;value=Math.max(0,cur-before);}if(field==="posts")value=r.raw?.posts_today==null?null:Number(r.raw.posts_today);return{date:r.metric_date,value};});}
-function renderManagementChart(id,field,color,label,goal){const el=document.getElementById(id);if(!el)return;const now=new Date(),today=dateKey(now);let from,to;if(mgPeriod==="day")from=to=today;else if(mgPeriod==="week"){const d=sunday(now);from=dateKey(d);const e=new Date(d);e.setDate(e.getDate()+6);to=dateKey(e);}else{from=today.slice(0,7)+"-01";to=today.slice(0,7)+"-"+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,"0");}const rows=managementSeries(field).filter(x=>x.date>=from&&x.date<=to&&x.value!==null),total=rows.reduce((n,x)=>n+Number(x.value||0),0),max=Math.max(1,...rows.map(x=>Number(x.value||0))),expected=goal;const period=mgPeriod==="day"?"Hoje · "+shortDate(parseDate(today)):mgPeriod==="week"?"Semana · "+shortDate(parseDate(from))+" a "+shortDate(parseDate(to)):"Mês · "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});const bars=rows.map((x,i)=>{const h=Math.max(3,Math.round(Number(x.value||0)/max*100)),d=parseDate(x.date),w=Math.max(2,Math.min(8,70/Math.max(1,rows.length)));return '<g><rect x="'+(i*100/Math.max(1,rows.length)+2)+'%" y="'+(112-h)+'" width="'+w+'%" height="'+h+'" rx="3" fill="'+color+'"><title>'+escapeHtml(shortDate(d))+': '+fmt(x.value)+'</title></rect><text x="'+(i*100/Math.max(1,rows.length)+5)+'%" y="132" text-anchor="middle" fill="#aeb6d1" font-size="9">'+(mgPeriod==="month"?d.getDate():shortDate(d))+'</text></g>';}).join("");el.innerHTML=rows.length?'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>'+period+'</strong><span class="sub">'+label+'</span></div><div style="margin:12px 0"><strong style="font-size:25px">'+fmt(total)+'</strong><small class="sub"> realizado · referência '+fmt(expected)+'</small></div><svg viewBox="0 0 100 145" preserveAspectRatio="none" role="img" aria-label="'+label+' por dia"><line x1="0" y1="112" x2="100" y2="112" stroke="#454b68" stroke-width=".7"/>'+bars+'</svg><p class="sub">'+rows.length+' dia(s) com registro.</p>':'<div class="mg-empty">Ainda não há registros suficientes para este período.</div>';}
-function renderManagement(){const now=new Date(),today=dateKey(now),start=mgPeriod==="day"?today:mgPeriod==="week"?dateKey(sunday(now)):today.slice(0,7)+"-01",end=mgPeriod==="day"?today:mgPeriod==="week"?dateKey(new Date(parseDate(start).getTime()+6*86400000)):today.slice(0,7)+"-"+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,"0");const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end)):"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});const hint=mgPeriod==="day"?"Resultado diário":mgPeriod==="week"?"Resultado acumulado da semana":"Resultado acumulado do mês";["followersHint","viewsHint","postsHint"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=hint;});renderManagementChart("followersDaily","followers","#9c83ff","Novos seguidores",mgPeriod==="day"?1.43:mgPeriod==="week"?10:40);renderManagementChart("viewsDaily","views","#55cce2","Visualizações",mgPeriod==="day"?500:mgPeriod==="week"?3500:15000);renderManagementChart("postsDaily","posts","#65d9a5","Publicações",3);}
+
+function managementSeries(field){
+ const rows=metrics.slice().filter(r=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.metric_date||""))).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ return rows.map((r,i)=>{
+  const prev=rows[i-1];let value=null;
+  if(field==="followers")value=prev?Math.max(0,Number(r.followers_count||0)-Number(prev.followers_count||0)):null;
+  if(field==="views"){
+   const cur=Number(r.raw?.views_month??r.views??0);
+   const before=prev&&prev.metric_date.slice(0,7)===r.metric_date.slice(0,7)?Number(prev.raw?.views_month??prev.views??0):0;
+   value=Math.max(0,cur-before);
+  }
+  if(field==="posts")value=r.raw?.posts_today==null?null:Number(r.raw.posts_today);
+  return {date:r.metric_date,value};
+ });
+}
+function mgAddDays(key,n){const d=parseDate(key);d.setDate(d.getDate()+n);return dateKey(d);}
+function mgWeekStart(key){const d=parseDate(key);d.setDate(d.getDate()-d.getDay());return dateKey(d);}
+function mgSumRange(field,from,to){
+ const rows=managementSeries(field);let total=0,has=false;
+ rows.forEach(r=>{if(r.date>=from&&r.date<=to&&r.value!==null){total+=Number(r.value||0);has=true;}});
+ return has?total:null;
+}
+function mgGoal(field,key,period){
+ const month=monthlyGoalFor(key.slice(0,7)),dim=new Date(Number(key.slice(0,4)),Number(key.slice(5,7)),0).getDate();
+ const monthly=Number(month[field]??(field==="posts"?90:0));
+ if(period==="day")return field==="posts"?Number(todayPostTarget||3):monthly/dim;
+ if(period==="week")return monthly/dim*7;
+ return monthly;
+}
+function chartBuckets(field){
+ const today=dateKey(new Date()),rows=managementSeries(field),first=rows[0]?.date||today;
+ const firstWeek=mgWeekStart(first),currentWeek=mgWeekStart(today);
+ const months=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+ if(mgPeriod==="day"){
+  const end=mgAddDays(currentWeek,6),out=[];
+  for(let k=first;k<=end;k=mgAddDays(k,1)){
+   const d=parseDate(k),week=mgWeekStart(k);
+   out.push({k,v:rows.find(x=>x.date===k)?.value??null,goal:mgGoal(field,k,"day"),label:["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][d.getDay()]+" "+Number(k.slice(8)),sub:k===today?"hoje":"",current:k===today,future:k>today,week});
+  }
+  return out;
+ }
+ if(mgPeriod==="week"){
+  const out=[];
+  for(let w=firstWeek;w<=mgAddDays(currentWeek,14);w=mgAddDays(w,7)){
+   const sat=mgAddDays(w,6),future=w>currentWeek;
+   out.push({k:w,v:future?null:mgSumRange(field,w,sat),goal:mgGoal(field,w,"week"),label:Number(w.slice(8))+"–"+Number(sat.slice(8)),sub:w===currentWeek?"atual":w<firstWeek?"parcial":"",current:w===currentWeek,future,partial:w<firstWeek});
+  }
+  return out;
+ }
+ const out=[];let ym=first.slice(0,7),curYm=today.slice(0,7);
+ for(let i=0;i<36;i++){
+  const dim=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate(),from=ym+"-01",to=ym+"-"+String(dim).padStart(2,"0"),future=ym>curYm;
+  out.push({k:ym,v:future?null:mgSumRange(field,from,to),goal:mgGoal(field,ym+"-01","month"),label:months[Number(ym.slice(5,7))-1]+"/"+ym.slice(2,4),sub:ym===curYm?"atual":"",current:ym===curYm,future});
+  if(future&&out.filter(x=>x.future).length>=2)break;
+  const[y,m]=ym.split("-").map(Number);ym=(m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0");
+ }
+ return out;
+}
+function mgChart(elId,field,opts){
+ const today=dateKey(new Date()),data=chartBuckets(field),daily=mgPeriod==="day";
+ const H=248,baseY=192,topY=42,plotH=baseY-topY,avail=(document.getElementById(elId).clientWidth||392)-32;
+ let colW=58,W=Math.max(360,data.length*colW+16);
+ if(!daily){W=Math.max(320,avail);colW=(W-16)/data.length;}
+ const slot=colW,barW=daily?38:Math.min(64,Math.max(40,colW*.58));
+ const sorted=data.map(d=>d.v).filter(v=>v!==null&&v!==undefined&&v>0).sort((a,b)=>b-a);
+ const maxVal=sorted[0]||1,second=sorted[1]||0,goalMax=Math.max(1,...data.map(d=>d.goal||0));
+ let cap=maxVal>second*2.2&&maxVal>goalMax*2?Math.max(second*1.6,goalMax*2.2):Math.max(maxVal*1.16,Math.min(goalMax*1.12,maxVal*1.9));
+ cap=Math.max(1,cap);const y=v=>baseY-Math.min(v,cap)/cap*plotH;
+ const pace=d=>{if(!d.goal)return 1;if(!d.current||daily)return Number(d.v||0)/d.goal;const frac=mgPeriod==="week"?Math.max(1,Math.min(7,parseDate(today).getDay()+1))/7:Math.max(.01,Math.min(1,Number(today.slice(8))/new Date(Number(today.slice(0,4)),Number(today.slice(5,7)),0).getDate()));return Number(d.v||0)/(d.goal*frac);};
+ let svg='<svg class="fd-svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="'+opts.label+'">';
+ svg+='<defs><linearGradient id="grad-'+field+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+opts.c1+'"/><stop offset="1" stop-color="'+opts.c2+'"/></linearGradient><pattern id="stripes-'+field+'" width="12" height="12" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="'+opts.c2+'"/><rect width="6" height="12" fill="'+opts.c3+'"/></pattern></defs>';
+ const group=daily?d=>d.week:mgPeriod==="week"?d=>d.k.slice(0,7):d=>d.k.slice(0,4);
+ const groupLabel=g=>daily?Number(g.slice(8))+"–"+Number(mgAddDays(g,6).slice(8))+" "+months[Number(g.slice(5,7))-1]:mgPeriod==="week"?months[Number(g.slice(5,7))-1]+"/"+g.slice(2,4):g;
+ let gi=0,groupIndex=0;
+ while(gi<data.length){let gj=gi;while(gj+1<data.length&&group(data[gj+1])===group(data[gi]))gj++;const x1=8+slot*gi,x2=8+slot*(gj+1);if(groupIndex%2===0)svg+='<rect x="'+x1+'" y="'+(topY-20)+'" width="'+(x2-x1)+'" height="'+(baseY-topY+20)+'" rx="10" fill="#fff" fill-opacity=".035"/>';svg+='<text class="fd-week-label" x="'+((x1+x2)/2)+'" y="'+(topY-26)+'" text-anchor="middle">'+groupLabel(group(data[gi]))+'</text>';gi=gj+1;groupIndex++;}
+ svg+='<line x1="8" x2="'+(W-8)+'" y1="'+baseY+'" y2="'+baseY+'" stroke="#3a4066" stroke-width="1.5"/>';
+ data.forEach((d,i)=>{const cx=8+slot*i+slot/2;if(d.v!==null&&d.v!==undefined){const h=Math.max(6,baseY-y(d.v)),ratio=pace(d),fill=d.current?'url(#grad-'+field+')':d.partial?'#454b74':ratio>=1?'url(#grad-'+field+')':ratio>=.6?'#d99a3d':'#c94f63';if(d.current)svg+='<rect x="'+(cx-barW/2-5)+'" y="'+(baseY-h-5)+'" width="'+(barW+10)+'" height="'+(h+5)+'" rx="10" fill="none" stroke="#fff" stroke-opacity=".25" stroke-dasharray="4 4"/>';svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-h)+'" width="'+barW+'" height="'+h+'" rx="8" fill="'+fill+'"/><text class="fd-val" x="'+cx+'" y="'+(baseY-h-10)+'" text-anchor="middle">'+(opts.plus&&d.v>0?"+":"")+fmt(d.v)+'</text>';}else svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-7)+'" width="'+barW+'" height="7" rx="3.5" fill="none" stroke="#454b74" stroke-dasharray="4 4"/>';svg+='<text x="'+cx+'" y="'+(baseY+22)+'" text-anchor="middle" '+(d.current?'fill="#fff" font-weight="850"':'')+'>'+d.label+'</text>';if(d.sub)svg+='<text x="'+cx+'" y="'+(baseY+40)+'" text-anchor="middle">'+d.sub+'</text>';});
+ let path="";data.forEach((d,i)=>{const x1=i===0?8:8+slot*i,x2=i===data.length-1?W-8:8+slot*(i+1),gy=y(d.goal||0);path+=(i===0?"M":"L")+x1+","+gy+"L"+x2+","+gy;});svg+='<path d="'+path+'" fill="none" stroke="#ffd18a" stroke-width="2.2" stroke-dasharray="8 6" stroke-linecap="round"/>';
+ const cur=data.find(d=>d.current)||data[data.length-1],goalAbove=(cur.goal||0)>cap,goalLabel=(mgPeriod==="day"?"Meta: ~"+fmt(Math.round(cur.goal))+"/dia":mgPeriod==="week"?"Meta: "+fmt(Math.round(cur.goal))+"/semana":"Meta: "+fmt(Math.round(cur.goal))+"/mês")+(goalAbove?" ↑":"");
+ svg+='<text class="fd-goal-label" x="'+(W-10)+'" y="'+Math.max(16,y(cur.goal||0)-10)+'" text-anchor="end">'+goalLabel+'</text></svg>';
+ const real=cur.v,goal=cur.goal,p=real===null||real===undefined?0:pct(real,goal),unit=field==="followers"?"seguidores":field==="views"?"views":"publicações",title=mgPeriod==="day"?"Hoje":mgPeriod==="week"?"Semana":"Mês",pending=real===null||real===undefined;
+ const cons=pending?'aguardando <small>de '+fmt(Math.round(goal))+" "+unit+"</small>":(opts.plus&&real>0?"+":"")+fmt(real)+' <small>de '+(opts.plus?"+":"")+fmt(Math.round(goal))+" "+unit+" ·</small> <span>"+p+"%</span>";
+ const note=field==="views"&&Number(metrics.at(-1)?.raw?.views_today_partial||0)>0?"Hoje parcial: "+fmt(metrics.at(-1).raw.views_today_partial)+" views dos vídeos de hoje — total oficial fecha amanhã.":"";
+ const el=document.getElementById(elId);el.innerHTML='<div class="mg-head"><span class="mg-title">'+title+'</span><span class="mg-cons">'+cons+'</span></div><div class="mg-bar"><i style="width:'+Math.min(100,p)+'%;background:linear-gradient(90deg,'+opts.c2+','+opts.c1+')"></i></div>'+(note?'<div class="mg-note">'+note+'</div>':'')+'<div class="mg-scroll">'+svg+'</div>';
+ const sc=el.querySelector(".mg-scroll");if(sc){const idx=data.findIndex(d=>d.current);sc.scrollLeft=daily?Math.max(0,8+slot*Math.max(0,idx)-sc.clientWidth*.6):0;}
+}
+function renderDailyCharts(){
+ mgChart("followersDaily","followers",{label:"Seguidores",plus:true,c1:"#c9b3ff",c2:"#7c5ce0",c3:"#5b479e"});
+ mgChart("viewsDaily","views",{label:"Visualizações",plus:false,c1:"#9deef7",c2:"#2f9db8",c3:"#1f6d84"});
+ mgChart("postsDaily","posts",{label:"Publicações",plus:false,c1:"#a9f0c6",c2:"#3fae7c",c3:"#2a7a56"});
+}
+function renderManagement(){
+ const now=new Date(),today=dateKey(now),start=mgPeriod==="day"?today:mgPeriod==="week"?mgWeekStart(today):today.slice(0,7)+"-01",end=mgPeriod==="day"?today:mgPeriod==="week"?mgAddDays(start,6):today.slice(0,7)+"-"+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,"0");
+ const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end))+" (domingo a sábado)":"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ ["followersHint","viewsHint","postsHint"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent="Arraste para ver desde "+shortDate(parseDate(metrics[0]?.metric_date||today));});
+ renderDailyCharts();
+}
 
 function showRanking(kind){activeRanking=kind;document.querySelectorAll("[data-ranking]").forEach(b=>b.classList.toggle("active",b.dataset.ranking===kind));renderRankings();}
 function renderRankings(){const latest=metrics.length?metrics[metrics.length-1]:null;const items=Array.isArray(latest?.raw?.media_rankings)?latest.raw.media_rankings:[];const maxViews=Math.max(1,...items.map(x=>Number(x.views||0))),maxComments=Math.max(1,...items.map(x=>Number(x.comments||0))),maxLikes=Math.max(1,...items.map(x=>Number(x.likes||0)));const ranked=items.map(x=>({...x,score:Math.round(((Number(x.views||0)/maxViews)+(Number(x.comments||0)/maxComments)+(Number(x.likes||0)/maxLikes))/3*100)}));const key=activeRanking==="general"?"score":activeRanking;ranked.sort((a,b)=>Number(b[key]||0)-Number(a[key]||0));ranked.splice(15);const titles={general:"Classificação geral · pontos",views:"Artilharia de visualizações",comments:"Ranking de comentários",likes:"Ranking de curtidas"};const val=x=>activeRanking==="general"?x.score+" pts":fmt(x[key]);const title=x=>(x.caption||({VIDEO:"Vídeo",IMAGE:"Publicação",CAROUSEL_ALBUM:"Carrossel"}[x.media_type]||"Publicação")).replace(/#[\p{L}\p{N}_]+/gu," ").replace(/\s+/g," ").replace(/\s+([.,!?])/g,"$1").trim();const league=document.getElementById("rankingLeague");if(!items.length){league.innerHTML='<div class="league-wrap"><div class="league-empty">Ainda não há ranking disponível. Assim que a sincronização buscar as publicações e os Insights da Meta, a tabela será preenchida automaticamente.</div></div>';document.getElementById("rankingNote").textContent="Aguarde a sincronização automática ou toque em Atualizar agora. A Meta pode não disponibilizar visualizações para alguns formatos; nesses casos o indicador aparecerá como —.";return;}league.innerHTML='<div class="league-wrap"><div class="league-head"><strong>'+titles[activeRanking]+'</strong><span>Top 15 · melhores publicações</span></div><div style="overflow-x:auto"><table class="league-table"><thead><tr><th>POS</th><th>PUBLICAÇÃO</th><th>VIEWS</th><th>COMENT.</th><th>CURTIDAS</th><th>'+ (activeRanking==="general"?"PONTOS":"RESULTADO")+'</th></tr></thead><tbody>'+ranked.map((x,i)=>'<tr><td><span class="league-pos '+(i===0?"gold":i===1?"silver":i===2?"bronze":"")+'">'+(i+1)+'</span></td><td><div class="league-post"><div><b><a class="league-link" href="'+escapeHtml(x.permalink||"#")+'" target="_blank" rel="noopener">'+escapeHtml(title(x)||"Publicação")+'</a></b></div></div></td><td>'+ (x.views===null||x.views===undefined?"—":fmt(x.views))+'</td><td>'+fmt(x.comments)+'</td><td>'+fmt(x.likes)+'</td><td class="league-score">'+val(x)+'</td></tr>').join("")+'</tbody></table></div></div>';document.getElementById("rankingNote").textContent=activeRanking==="general"?"Pontuação geral de 0 a 100: média do percentual de views, comentários e curtidas de cada publicação em relação ao melhor resultado da lista. Os três critérios têm o mesmo peso. A tabela mostra os 15 primeiros colocados entre as publicações disponíveis.": "Classificação ordenada por "+({views:"visualizações",comments:"comentários",likes:"curtidas"}[activeRanking])+". Os outros indicadores continuam visíveis para comparação. Dados fornecidos pela Meta; métricas indisponíveis aparecem como traço.";
