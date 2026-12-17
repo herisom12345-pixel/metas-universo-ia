@@ -810,7 +810,7 @@ function campMatches(){
  const month=document.getElementById("championshipMonth")?.value||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).format(new Date());
  const own=(championshipData.own||[]).map(x=>{const m=map.get(String(x.id));return m?{...m,...x,day:campDateKey(x.timestamp||m.timestamp)}:{...x,day:campDateKey(x.timestamp)}}).filter(x=>x.id&&campMonthKey(x.day)===month);
  const rival=(championshipData.media||[]).filter(x=>!ids.has(String(x.id))).map(x=>({...x,day:campDateKey(x.timestamp),series:campSeries(x.caption)})).filter(x=>x.id&&campMonthKey(x.day)===month);
- const seasonStart="2026-12-17";
+ const seasonStart="2026-12-16";
  const days=[...new Set([...own.map(x=>x.day),...rival.map(x=>x.day)])].filter(day=>day>=seasonStart).sort(),out=[];
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  days.forEach(day=>{
