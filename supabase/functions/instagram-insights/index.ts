@@ -128,6 +128,41 @@ Deno.serve(async (req: Request) => {
       return Response.redirect(FRONTEND + "?instagram=connected", 302);
     }
 
+    if (action === "monthly-goals") {
+      const month = url.searchParams.get("month") || "";
+      if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return json({ error: "Informe o mês no formato AAAA-MM." }, 400);
+      }
+      const target_month = month + "-01";
+      if (req.method === "GET") {
+        const { data, error } = await supabase.from("monthly_goals")
+          .select("target_month,followers_goal,views_goal,posts_goal,updated_at")
+          .eq("target_month", target_month).maybeSingle();
+        if (error) throw error;
+        return json({ goals: data || null, month });
+      }
+      if (req.method === "POST") {
+        const body = await req.json();
+        const values = {
+          target_month,
+          followers_goal: Number(body.followers_goal),
+          views_goal: Number(body.views_goal),
+          posts_goal: Number(body.posts_goal),
+          updated_at: new Date().toISOString(),
+        };
+        if ([values.followers_goal, values.views_goal, values.posts_goal].some(v => !Number.isSafeInteger(v) || v < 0)) {
+          return json({ error: "As três metas devem ser números inteiros iguais ou maiores que zero." }, 400);
+        }
+        const { data, error } = await supabase.from("monthly_goals")
+          .upsert(values, { onConflict: "target_month" })
+          .select("target_month,followers_goal,views_goal,posts_goal,updated_at")
+          .single();
+        if (error) throw error;
+        return json({ goals: data, month });
+      }
+      return json({ error: "Método não permitido." }, 405);
+    }
+
     const { data: connection, error: connectionError } = await supabase.from("instagram_connections")
       .select("instagram_user_id,username,access_token,token_expires_at")
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
