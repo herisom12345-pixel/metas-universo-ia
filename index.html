@@ -200,9 +200,9 @@
 @media(max-width:560px){.camp-duel{gap:5px;padding:10px 8px}.camp-side b{font-size:10px}.camp-side strong{font-size:17px}.camp-side span{font-size:9px}.camp-vs{font-size:10px;max-width:82px}.camp-series-label{font-size:10px}.camp-controls .btn{margin-left:0}}
 
 /* Campeonato: classificação clara e acompanhamento ao vivo. */
-.camp-standings{min-width:620px;border-collapse:separate;border-spacing:0 5px}
-.camp-standings th{padding:10px 8px;background:rgba(130,140,190,.09)}
-.camp-standings td{padding:12px 8px;background:rgba(130,140,190,.055);font-variant-numeric:tabular-nums}
+.camp-standings{width:100%;min-width:0;border-collapse:separate;border-spacing:0 5px;font-size:11px}
+.camp-standings th{padding:10px 6px;background:rgba(130,140,190,.09);white-space:nowrap}
+.camp-standings td{padding:11px 6px;background:rgba(130,140,190,.055);font-variant-numeric:tabular-nums}
 .camp-standings tbody tr td:first-child{border-radius:10px 0 0 10px}
 .camp-standings tbody tr td:last-child{border-radius:0 10px 10px 0}
 .camp-own-row td{background:rgba(89,190,145,.10)}
@@ -211,7 +211,7 @@
 .camp-team-name{white-space:nowrap;font-size:12px}
 .camp-live-duel{border-color:rgba(72,207,145,.6);box-shadow:0 0 0 1px rgba(72,207,145,.12),0 8px 22px rgba(0,0,0,.12)}
 .camp-live-label{color:#68dfa7!important;font-weight:950!important}
-@media(max-width:560px){.camp-standings{min-width:620px}.camp-standings td{padding:9px 7px}.camp-team-name{font-size:11px}}
+@media(max-width:560px){.camp-standings th{font-size:9px;letter-spacing:0}.camp-standings td{padding:9px 4px;font-size:10px}.camp-team-name{font-size:10px}.camp-position{width:21px;height:21px}}
 </style>
 </head>
 <body><main class="wrap">
@@ -819,7 +819,7 @@ function renderChampionship(){
  const sorted=[{key:"universo",name:"✦ Universo IA",...stats.universo},{key:"rival",name:"◎ Outras IAs",...stats.rival}].sort((a,b)=>b.points-a.points||b.views-a.views||b.shares-a.shares||b.likes-a.likes);
  const monthName=new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(month+"-01T12:00:00Z"));
  const season=document.getElementById("championshipSeason");if(season)season.innerHTML='<b>Temporada de '+monthName+'</b><span class="days">'+ready.length+' duelo(s) concluído(s) · '+matches.filter(x=>!x.ready).length+' aguardando métricas</span>';
- board.innerHTML='<div class="camp-table-wrap"><table class="camp-table camp-standings"><thead><tr><th>#</th><th>Equipe</th><th>Pontos</th><th>V</th><th>E</th><th>D</th><th>Jogos</th><th>Views</th><th>❤️</th><th>↗</th></tr></thead><tbody>'+sorted.map((t,i)=>'<tr class="'+(t.key==="universo"?"camp-own-row":"camp-rival-row")+'"><td><span class="camp-position">'+(i+1)+'</span></td><td><strong class="camp-team-name">'+t.name+'</strong></td><td class="camp-pts">'+t.points+'</td><td>'+t.wins+'</td><td>'+t.draws+'</td><td>'+t.losses+'</td><td>'+t.matches+'</td><td>'+fmt(t.views)+'</td><td>'+fmt(t.likes)+'</td><td>'+fmt(t.shares)+'</td></tr>').join("")+'</tbody></table></div><div class="camp-finalize"><small>Desempate: views, compartilhamentos e curtidas. '+own.length+' vídeos nossos · '+rival.length+' vídeos adversários identificados automaticamente.</small><button class="btn" '+(!ready.length?"disabled":"")+' onclick="finalizeChampionshipMonth()">🏆 Registrar campeão do mês</button></div>';
+ board.innerHTML='<div class="camp-table-wrap"><table class="camp-table camp-standings"><thead><tr><th>#</th><th>Equipe</th><th>Pontos</th><th>V/E/D</th><th>Jogos</th><th>Views</th></tr></thead><tbody>'+sorted.map((t,i)=>'<tr class="'+(t.key==="universo"?"camp-own-row":"camp-rival-row")+'"><td><span class="camp-position">'+(i+1)+'</span></td><td><strong class="camp-team-name">'+t.name+'</strong></td><td class="camp-pts">'+t.points+'</td><td>'+t.wins+'/'+t.draws+'/'+t.losses+'</td><td>'+t.matches+'</td><td>'+fmt(t.views)+'</td></tr>').join("")+'</tbody></table></div><div class="camp-finalize"><small>Desempate: views, compartilhamentos e curtidas. '+own.length+' vídeos nossos · '+rival.length+' vídeos adversários identificados automaticamente.</small><button class="btn" '+(!ready.length?"disabled":"")+' onclick="finalizeChampionshipMonth()">🏆 Registrar campeão do mês</button></div>';
  const hist=document.getElementById("championshipHistory"),trophies=(championshipData.trophies||[]).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month)));
  hist.innerHTML='<div class="trophy-grid">'+trophies.map(t=>'<div class="trophy-card"><div class="cup">🏆</div><div class="month">'+t.month+'</div><div class="champ">'+({universo:"✦ Universo IA",rival:"◎ Outras IAs",draw:"Empate"}[t.winner]||"Campeão")+'</div><div class="stats">'+Number(t.points?.universo||0)+' × '+Number(t.points?.rival||0)+' pontos<br>'+Number(t.matches||0)+' duelos</div></div>').join("")+'<div class="trophy-card live"><div class="cup">🏆</div><div class="month">'+monthName+'</div><div class="live-tag">Em disputa</div><div class="champ">'+(sorted[0]?.points>0?'Líder: '+sorted[0].name:'Sem líder ainda')+'</div><div class="stats">'+(sorted[0]?.points||0)+' pontos · '+ready.length+' duelos</div></div></div>';
  const el=document.getElementById("championshipMatches");if(!matches.length){el.innerHTML='<div class="league-empty">Ainda não há confrontos pareados neste mês.</div>';return}
@@ -827,7 +827,7 @@ function renderChampionship(){
  el.innerHTML=days.map(day=>{const daily=matches.filter(m=>m.day===day);return '<div class="section"><h2>Rodada '+shortDate(new Date(day+"T12:00:00"))+'</h2><span class="hint">'+daily.length+' duelo(s)</span></div>'+daily.map((m,i)=>{
  const banner=m.series&&m.seriesCount>1&&(i===0||daily[i-1]?.series!==m.series)?'<div class="camp-series-label">🎬 Série: '+escapeHtml(m.series)+' · '+m.seriesCount+' partes, cada parte vale uma partida</div>':"";
  const side=(x,k)=>'<div class="camp-side '+(k==="rival"?"right ":"")+(m.ready&&m.result===k?"win":"")+'"><small>'+(k==="universo"?"✦ Universo IA":m.w_o?"◎ Outra IA · W.O.":"◎ Outra IA")+(m.ready&&m.result===k?" · venceu":"")+'</small><b>'+(x.permalink&&String(x.permalink).startsWith("https://www.instagram.com/")?'<a class="league-link" href="'+x.permalink+'" target="_blank" rel="noopener">'+escapeHtml(campTitle(x.caption))+'</a>':escapeHtml(campTitle(x.caption)))+'</b><strong>'+campMetric(x.views)+'</strong><span>views · ❤️ '+campMetric(x.likes)+' · 💬 '+campMetric(x.comments)+' · ↗ '+campMetric(x.shares)+'</span></div>';
- const label=m.w_o?(m.result==="universo"?"W.O. · UNIVERSO +3 PTS":"W.O. · OUTRA IA +3 PTS"):m.inProgress?"● EM ANDAMENTO":m.ready?(m.result==="draw"?"EMPATE · 1 PT CADA":m.result==="universo"?"UNIVERSO · 3 PTS":"OUTRA IA · 3 PTS"):m.left?.id||m.right?.id?"PUBLICAÇÃO IDENTIFICADA · AGUARDANDO MÉTRICAS":"AGUARDANDO PUBLICAÇÕES";
+ const startedAt=[m.left,m.right].filter(x=>x?.id&&x.timestamp).map(x=>new Date(x.timestamp).getTime()).sort((a,b)=>a-b)[0];const startedLabel=startedAt?new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}).format(new Date(startedAt)):"";const label=m.w_o?(m.result==="universo"?"W.O. · UNIVERSO +3 PTS":"W.O. · OUTRA IA +3 PTS"):m.inProgress?"● EM ANDAMENTO"+(startedLabel?" · desde "+startedLabel:""):m.ready?(m.result==="draw"?"EMPATE · 1 PT CADA":m.result==="universo"?"UNIVERSO · 3 PTS":"OUTRA IA · 3 PTS"):m.left?.id||m.right?.id?"PUBLICAÇÃO IDENTIFICADA · AGUARDANDO MÉTRICAS":"AGUARDANDO PUBLICAÇÕES";
  return banner+'<div class="camp-duel '+(m.inProgress?"camp-live-duel":"")+'">'+side(m.left,"universo")+'<div class="camp-vs">×<small>Duelo '+m.index+'</small><small class="'+(m.inProgress?"camp-live-label":"")+'">'+label+'</small></div>'+side(m.right,"rival")+'</div>';
  }).join("")}).join("");
 }
