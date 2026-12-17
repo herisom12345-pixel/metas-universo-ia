@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "monthly-goals") {
       const month = url.searchParams.get("month") || "";
-      if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
         return json({ error: "Informe o mês no formato AAAA-MM." }, 400);
       }
       const target_month = month + "-01";
@@ -167,6 +167,22 @@ Deno.serve(async (req: Request) => {
       .select("instagram_user_id,username,access_token,token_expires_at")
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (connectionError) throw connectionError;
+
+    if (action === "ranking") {
+      if (!connection) return json({ items: [], metric_date: null });
+      const { data, error } = await supabase.from("instagram_insights_daily")
+        .select("metric_date,raw")
+        .eq("instagram_user_id", connection.instagram_user_id)
+        .order("metric_date", { ascending: false }).limit(100);
+      if (error) throw error;
+      const latest = (data || []).find((row: any) =>
+        Array.isArray(row.raw?.media_rankings) && row.raw.media_rankings.length > 0
+      );
+      return json({
+        items: latest?.raw?.media_rankings || [],
+        metric_date: latest?.metric_date || null
+      });
+    }
 
     if (action === "status") {
       if (!connection) return json({ connected: false, username: "@universo__ai", metrics: [] });
