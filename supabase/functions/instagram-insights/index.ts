@@ -157,14 +157,18 @@ Deno.serve(async (req: Request) => {
         fields: "id,username,followers_count",
       });
       const now = new Date();
-      const today = now.toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
       const until = String(Math.floor(now.getTime() / 1000));
-      const weekStart = new Date(now);
-      weekStart.setUTCHours(0, 0, 0, 0);
+      const localParts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+      const part = (type: string) => localParts.find((p: any) => p.type === type)?.value || "";
+      const localYear = Number(part("year")), localMonth = Number(part("month")), localDay = Number(part("day"));
+      const localDate = new Date(Date.UTC(localYear, localMonth - 1, localDay));
+      const weekStart = new Date(localDate);
       weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
-      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      const weekSince = String(Math.floor(weekStart.getTime() / 1000));
-      const monthSince = String(Math.floor(monthStart.getTime() / 1000));
+      const monthStart = new Date(Date.UTC(localYear, localMonth - 1, 1));
+      // Converte meia-noite de Brasília para UTC (UTC-3).
+      const weekSince = String(Math.floor((weekStart.getTime() + 3 * 60 * 60 * 1000) / 1000));
+      const monthSince = String(Math.floor((monthStart.getTime() + 3 * 60 * 60 * 1000) / 1000));
 
       // Meta exige metric_type=total_value para views. Consultamos o total
       // da semana e do mês separadamente para alimentar as duas metas.
