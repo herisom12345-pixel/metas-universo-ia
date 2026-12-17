@@ -682,7 +682,7 @@ function mgChart(elId,field,opts){
  let svg='<svg class="fd-svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="'+opts.label+'">';
  svg+='<defs><linearGradient id="grad-'+field+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+opts.c1+'"/><stop offset="1" stop-color="'+opts.c2+'"/></linearGradient><pattern id="stripes-'+field+'" width="12" height="12" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="'+opts.c2+'"/><rect width="6" height="12" fill="'+opts.c3+'"/></pattern></defs>';
  const group=daily?d=>d.week:mgPeriod==="week"?d=>d.k.slice(0,7):d=>d.k.slice(0,4);
- const groupLabel=g=>daily?Number(g.slice(8))+"–"+Number(mgAddDays(g,6).slice(8))+" "+months[Number(g.slice(5,7))-1]:mgPeriod==="week"?months[Number(g.slice(5,7))-1]+"/"+g.slice(2,4):g;
+ const monthNames=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];const groupLabel=g=>daily?Number(g.slice(8))+"–"+Number(mgAddDays(g,6).slice(8))+" "+monthNames[Number(g.slice(5,7))-1]:mgPeriod==="week"?monthNames[Number(g.slice(5,7))-1]+"/"+g.slice(2,4):g;
  let gi=0,groupIndex=0;
  while(gi<data.length){let gj=gi;while(gj+1<data.length&&group(data[gj+1])===group(data[gi]))gj++;const x1=8+slot*gi,x2=8+slot*(gj+1);if(groupIndex%2===0)svg+='<rect x="'+x1+'" y="'+(topY-20)+'" width="'+(x2-x1)+'" height="'+(baseY-topY+20)+'" rx="10" fill="#fff" fill-opacity=".035"/>';svg+='<text class="fd-week-label" x="'+((x1+x2)/2)+'" y="'+(topY-26)+'" text-anchor="middle">'+groupLabel(group(data[gi]))+'</text>';gi=gj+1;groupIndex++;}
  svg+='<line x1="8" x2="'+(W-8)+'" y1="'+baseY+'" y2="'+baseY+'" stroke="#3a4066" stroke-width="1.5"/>';
