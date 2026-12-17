@@ -495,7 +495,7 @@ function renderHeatmapGoalChecks(){
   const item=(label,value,goal)=>{
    let state="wait",status="Sem dados";
    if(value!==null){if(value>=goal){state="good";status="Atingida";}else if(!started){state="wait";status="Aguardando";}else if(ended){state="bad";status="Não atingida";}else{state="progress";status="Em andamento";}}
-   return '<div class="weekly-goal-metric"><small>'+label+'</small><b>'+(value===null?"—":fmt(value))+' / '+fmt(goal)+'</b><em class="'+state+'">'+status+(value===null?"":" · "+pct(value,goal)+"%")+'</em></div>';
+   return '<div class="weekly-goal-metric"><small>'+label+'</small><b>'+(value===null?"—":fmt(value))+' / '+(label==="Seguidores"?"+":"")+fmt(goal)+'</b><em class="'+state+'">'+status+(value===null?"":" · "+pct(value,goal)+"%")+'</em></div>';
   };
   cards.push('<article class="weekly-goal-week"><h4><span>Semana '+(n+1)+'</span><span>'+shortDate(start)+' a '+shortDate(end)+'</span></h4><div class="weekly-goal-metrics">'+item("Seguidores",followers,weeklyGoalFor(startKey).followers)+item("Visualizações",views,weeklyGoalFor(startKey).views)+item("Publicações",posts,GOALS.daily.posts*7)+'</div></article>');
  }
