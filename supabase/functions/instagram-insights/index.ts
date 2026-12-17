@@ -168,6 +168,76 @@ Deno.serve(async (req: Request) => {
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (connectionError) throw connectionError;
 
+    if (action === "championship-data" || action === "championship-classify" || action === "championship-finalize") {
+      if (!connection) return json({ connected: false, media: [], own_ids: [], classifications: {}, trophies: [] });
+      const { data: ownRows, error: ownError } = await supabase.from("publication_orders")
+        .select("feed_media_id,feed_published_at,caption,order_number")
+        .eq("feed_status", "published").not("feed_media_id", "is", null)
+        .order("feed_published_at", { ascending: true });
+      if (ownError) throw ownError;
+      const { data: settings, error: settingsError } = await supabase.from("app_settings")
+        .select("key,value").in("key", ["championship_classifications", "championship_trophies"]);
+      if (settingsError) throw settingsError;
+      const setting = (key: string) => (settings || []).find((x: any) => x.key === key)?.value;
+      let classifications: Record<string, string> = setting("championship_classifications") || {};
+      let trophies: any[] = setting("championship_trophies") || [];
+      if (action === "championship-classify") {
+        if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
+        const body = await req.json();
+        const mediaId = String(body.media_id || "");
+        const classification = String(body.classification || "");
+        if (!mediaId || !["rival", "ignore", "pending"].includes(classification)) {
+          return json({ error: "Classificação inválida." }, 400);
+        }
+        classifications = { ...classifications };
+        if (classification === "pending") delete classifications[mediaId];
+        else classifications[mediaId] = classification;
+        const { error } = await supabase.from("app_settings").upsert({
+          key: "championship_classifications", value: classifications,
+          description: "Classificação manual das publicações do Campeonato Universo IA",
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "key" });
+        if (error) throw error;
+        return json({ saved: true, classifications });
+      }
+      if (action === "championship-finalize") {
+        if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
+        const body = await req.json();
+        const month = String(body.month || "");
+        const winner = String(body.winner || "");
+        if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month) || !["universo", "rival", "draw"].includes(winner)) {
+          return json({ error: "Mês ou vencedor inválido." }, 400);
+        }
+        const record = { month, winner, points: body.points || {}, matches: Number(body.matches || 0), finalized_at: new Date().toISOString() };
+        trophies = [...trophies.filter((x: any) => x.month !== month), record].sort((a: any,b: any) => b.month.localeCompare(a.month));
+        const { error } = await supabase.from("app_settings").upsert({
+          key: "championship_trophies", value: trophies,
+          description: "Galeria de troféus mensais do Campeonato Universo IA",
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "key" });
+        if (error) throw error;
+        return json({ saved: true, trophies });
+      }
+      const { data: snapshots, error: snapshotsError } = await supabase.from("instagram_insights_daily")
+        .select("metric_date,raw").eq("instagram_user_id", connection.instagram_user_id)
+        .order("metric_date", { ascending: false }).limit(100);
+      if (snapshotsError) throw snapshotsError;
+      const byId = new Map<string, any>();
+      for (const snapshot of snapshots || []) {
+        const list = Array.isArray(snapshot.raw?.media_rankings) ? snapshot.raw.media_rankings : [];
+        for (const item of list) {
+          const id = String(item.id || "");
+          if (id && !byId.has(id)) byId.set(id, item);
+        }
+      }
+      return json({
+        connected: true, username: connection.username,
+        media: [...byId.values()],
+        own: (ownRows || []).map((x: any) => ({ id: String(x.feed_media_id), timestamp: x.feed_published_at, caption: x.caption, order_number: x.order_number })),
+        classifications, trophies,
+      });
+    }
+
     if (action === "ranking") {
       if (!connection) return json({ items: [], metric_date: null });
       const { data, error } = await supabase.from("instagram_insights_daily")
