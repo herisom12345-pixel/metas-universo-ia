@@ -717,7 +717,7 @@ function renderRankings(){
  const latestWithRanking=rankingRows.slice().sort((a,b)=>String(b.metric_date||"").localeCompare(String(a.metric_date||""))).find(r=>Array.isArray(r.raw.media_rankings)&&r.raw.media_rankings.length>0);
  const items=Array.isArray(rankingItems)&&rankingItems.length?rankingItems:(Array.isArray(latestWithRanking?.raw?.media_rankings)?latestWithRanking.raw.media_rankings:[]);
  document.querySelectorAll("[data-ranking]").forEach(b=>b.classList.toggle("active",b.dataset.ranking===activeRanking));
- const ranked=items.map(x=>{const views=Number(x.views||0),likes=Number(x.likes||0),comments=Number(x.comments||0),shares=Number(x.shares??x.shares_count??0),follows=Number(x.follows??x.follows_count??x.profile_activity??0);return {...x,views,likes,comments,shares,follows,score:Math.round((views*0.1+likes*0.5+comments+shares*1.5)*10)/10};});
+ const ranked=items.map(x=>{const views=Number(x.views||0),likes=Number(x.likes||0),comments=Number(x.comments||0),shares=Number(x.shares??x.shares_count??0),followMetric=x.follows??x.follows_count,follows=followMetric===null||followMetric===undefined?null:Number(followMetric);return {...x,views,likes,comments,shares,follows,score:Math.round((views*0.1+likes*0.5+comments+shares*1.5)*10)/10};});
  const key=activeRanking==="general"?"score":activeRanking;
  ranked.sort((a,b)=>Number(b[key]||0)-Number(a[key]||0));
  const topRanked=ranked.slice(0,15);
