@@ -745,8 +745,8 @@ let championshipLoaded=false,championshipBusy=false;
 function campDateKey(value){if(!value)return "";const d=new Date(value);if(!Number.isFinite(d.getTime()))return "";return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);}
 function campMonthKey(value){return String(value||"").slice(0,7);}
 function campMetric(v){return v===null||v===undefined||!Number.isFinite(Number(v))?"—":fmt(Number(v));}
-function campTitle(caption){return String(caption||"Publicação sem legenda").split("\n")[0].replace(/#[\\p{L}\\p{N}_]+/gu,"").trim().slice(0,110)||"Publicação sem título";}
-function campSeries(caption){const s=String(caption||"");const m=s.match(/(.{0,90}?)(?:parte|part)\\s*(?:[1-3]|um|dois|três)\\s*(?:de|\\/)\\s*3/i);return m?m[1].trim().replace(/[|:–-]+$/,"").trim():"";}
+function campTitle(caption){return String(caption||"Publicação sem legenda").split("\n")[0].replace(/#[\p{L}\p{N}_]+/gu,"").trim().slice(0,110)||"Publicação sem título";}
+function campSeries(caption){const s=String(caption||"");const m=s.match(/(.{0,90}?)(?:parte|part)\s*(?:[1-3]|um|dois|três)\s*(?:de|\/)\s*3/i);return m?m[1].trim().replace(/[|:–-]+$/,"").trim():"";}
 function campCompare(a,b){for(const k of ["views","shares","likes"]){const av=a[k],bv=b[k];if(av===null||av===undefined||bv===null||bv===undefined)continue;if(Number(av)>Number(bv))return 1;if(Number(av)<Number(bv))return -1;}return 0;}
 function campTotals(matches){return matches.reduce((t,m)=>{if(m.result==="universo")t.universo+=3;else if(m.result==="rival")t.rival+=3;else if(m.result==="draw"){t.universo++;t.rival++;}return t;},{universo:0,rival:0});}
 function campMatches(){
