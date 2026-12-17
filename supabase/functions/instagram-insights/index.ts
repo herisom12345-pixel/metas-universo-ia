@@ -205,7 +205,7 @@ Deno.serve(async (req: Request) => {
         const body = await req.json();
         const month = String(body.month || "");
         const winner = String(body.winner || "");
-        if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month) || !["universo", "rival", "draw"].includes(winner)) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !["universo", "rival", "draw"].includes(winner)) {
           return json({ error: "Mês ou vencedor inválido." }, 400);
         }
         const record = { month, winner, points: body.points || {}, matches: Number(body.matches || 0), finalized_at: new Date().toISOString() };
