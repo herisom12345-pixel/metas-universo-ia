@@ -31,9 +31,7 @@ async function readFactoryOrders() {
   const body = await response.json();
   if (!Array.isArray(body.videos)) throw new Error("Resposta da fábrica sem a lista de ordens.");
   return body.videos
-    .filter((row: any) => row.id !== null && row.id !== undefined &&
-      (row.status === "approved" || row.status === "deleted" ||
-       (row.status === "rejected" && /Excluída manualmente/i.test(String(row.error || "")))))
+    .filter((row: any) => row.id !== null && row.id !== undefined)
     .sort((a: any, b: any) => Number(a.id) - Number(b.id));
 }
 
@@ -49,47 +47,74 @@ Deno.serve(async (req: Request) => {
     const today = localDate(new Date());
     const factoryOrders = await readFactoryOrders();
 
-    if (factoryOrders.length) {
-      const sourceIds = factoryOrders.map((row: any) => String(row.id));
+    {
       const { data: existingRows, error: existingRowsError } = await supabase
         .from("publication_orders")
-        .select("source_order_id,download_status,feed_status,feed_published_at,metadata")
-        .in("source_order_id", sourceIds);
+        .select("source_order_id,source_status,download_status,feed_status,feed_published_at,metadata,video_url,caption,source_created_at")
+        .limit(2000);
       if (existingRowsError) throw existingRowsError;
-      const existingById = new Map((existingRows || []).map((item: any) =>
-        [String(item.source_order_id), item]));
-      const rows = factoryOrders.map((row: any) => {
-        const prior: any = existingById.get(String(row.id)) || {};
+      const existingById = new Map((existingRows || []).map((item: any) => [String(item.source_order_id), item]));
+      const factoryIds = new Set<string>();
+      const rows: any[] = [];
+      for (const row of factoryOrders) {
+        const id = String(row.id);
+        factoryIds.add(id);
+        const prior: any = existingById.get(id) || {};
         const legacyDeleted = row.status === "rejected" && /Excluída manualmente/i.test(String(row.error || ""));
         const deleted = row.status === "deleted" || legacyDeleted;
-        const deletedAt = row.t_deleted || row.t_published || row.t_rejected || row.created_at || new Date().toISOString();
-        return {
-          source_order_id: String(row.id),
+        const isPublished = row.status === "published";
+        const isApproved = row.status === "approved" || isPublished;
+        if (!deleted && !isApproved && !prior.source_order_id) continue;
+        const terminalAt = row.t_deleted || row.t_published || row.t_rejected || row.created_at || new Date().toISOString();
+        const sourceStatus = deleted ? "deleted" : isApproved ? "approved" : "rejected";
+        rows.push({
+          source_order_id: id,
           order_number: Number(row.id),
-          caption: String(row.caption_final || ""),
-          video_url: row.has_final ? FACTORY_API + "/api/media/" + encodeURIComponent(String(row.id)) + "/final" : null,
-          source_status: deleted ? "deleted" : "approved",
-          source_created_at: row.created_at || null,
+          caption: String(row.caption_final || row.caption_src || prior.caption || ""),
+          video_url: row.has_final ? FACTORY_API + "/api/media/" + encodeURIComponent(id) + "/final" : prior.video_url || null,
+          source_status: sourceStatus,
+          source_created_at: row.created_at || prior.source_created_at || null,
           updated_at: new Date().toISOString(),
           download_status: deleted || row.t_user_downloaded || prior.feed_status === "published"
             ? "downloaded" : prior.download_status || "not_downloaded",
-          feed_status: deleted ? "published" : prior.feed_status || "pending",
-          feed_published_at: deleted ? (prior.feed_published_at || deletedAt) : prior.feed_published_at || null,
+          feed_status: deleted || isPublished ? "published" : prior.feed_status || "pending",
+          feed_published_at: deleted ? (prior.feed_published_at || terminalAt)
+            : isPublished ? (row.t_published || prior.feed_published_at || terminalAt)
+              : prior.feed_published_at || null,
           metadata: {
             ...(prior.metadata && typeof prior.metadata === "object" ? prior.metadata : {}),
             handle: row.handle || null,
             has_final: Boolean(row.has_final),
-            source_downloaded_at: row.t_user_downloaded || (deleted ? deletedAt : null),
+            source_downloaded_at: row.t_user_downloaded || (deleted ? terminalAt : null),
             source_duration: row.final_duration ?? row.duration_src ?? null,
             excluded: deleted,
             source_status: row.status,
-            source_deleted_at: deleted ? deletedAt : null,
+            source_deleted_at: deleted ? terminalAt : null,
           },
-        };
-      });
-      const { error: upsertError } = await supabase.from("publication_orders")
-        .upsert(rows, { onConflict: "source_order_id" });
-      if (upsertError) throw upsertError;
+        });
+      }
+      // OPs que existiam no Meta.IA mas já não existem na Fábrica foram apagadas
+      // pela versão antiga do endpoint. Encerramos como baixadas/publicadas.
+      for (const prior of existingRows || []) {
+        const id = String(prior.source_order_id);
+        if (prior.source_status !== "approved" || factoryIds.has(id)) continue;
+        const at = prior.feed_published_at || prior.updated_at || new Date().toISOString();
+        rows.push({
+          source_order_id: id,
+          order_number: Number(id) || null,
+          source_status: "deleted",
+          download_status: "downloaded",
+          feed_status: "published",
+          feed_published_at: at,
+          updated_at: new Date().toISOString(),
+          metadata: { ...(prior.metadata || {}), excluded: true, source_status: "missing_from_factory", source_deleted_at: at },
+        });
+      }
+      if (rows.length) {
+        const { error: upsertError } = await supabase.from("publication_orders")
+          .upsert(rows, { onConflict: "source_order_id" });
+        if (upsertError) throw upsertError;
+      }
     }
 
     const { data: orders, error: ordersError } = await supabase
