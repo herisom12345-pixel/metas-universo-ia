@@ -87,6 +87,72 @@ async function targetState(supabase: any) {
   }
   return { today, target, completed, carry_in: carryIn, remaining: Math.max(0, target - completed), orders };
 }
+async function syncFactoryOrders(supabase: any) {
+  // Sincroniza a fonte antes de cada tentativa de publicação. Se a Fábrica estiver
+  // indisponível, a execução falha fechada e não usa uma fila potencialmente antiga.
+  const response = await fetch(FACTORY + "/api/videos?limit=all", {
+    headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) throw new Error("Fábrica respondeu HTTP " + response.status + "; publicação pausada por segurança.");
+  const body = await response.json();
+  if (!Array.isArray(body.videos)) throw new Error("Fábrica retornou lista inválida; publicação pausada por segurança.");
+  const { data: existingRows, error: existingError } = await supabase.from("publication_orders")
+    .select("source_order_id,source_status,download_status,feed_status,feed_published_at,metadata,video_url,caption,source_created_at")
+    .limit(2000);
+  if (existingError) throw existingError;
+  const existingById = new Map((existingRows || []).map((item: any) => [String(item.source_order_id), item]));
+  const factoryIds = new Set<string>();
+  const rows: any[] = [];
+  for (const row of body.videos) {
+    if (row.id === null || row.id === undefined) continue;
+    const id = String(row.id);
+    factoryIds.add(id);
+    const prior: any = existingById.get(id) || {};
+    const legacyDeleted = row.status === "rejected" && /Excluída manualmente/i.test(String(row.error || ""));
+    const deleted = row.status === "deleted" || legacyDeleted;
+    const isPublished = row.status === "published";
+    const isApproved = row.status === "approved" || isPublished;
+    if (!deleted && !isApproved && !prior.source_order_id) continue;
+    const terminalAt = row.t_deleted || row.t_published || row.t_rejected || row.created_at || new Date().toISOString();
+    rows.push({
+      source_order_id: id, order_number: Number(row.id),
+      caption: String(row.caption_final || row.caption_src || prior.caption || ""),
+      video_url: row.has_final ? FACTORY + "/api/media/" + encodeURIComponent(id) + "/final" : prior.video_url || null,
+      source_status: deleted ? "deleted" : isApproved ? "approved" : "rejected",
+      source_created_at: row.created_at || prior.source_created_at || null,
+      updated_at: new Date().toISOString(),
+      download_status: deleted || row.t_user_downloaded || prior.feed_status === "published"
+        ? "downloaded" : prior.download_status || "not_downloaded",
+      feed_status: deleted || isPublished ? "published" : prior.feed_status || "pending",
+      feed_published_at: deleted ? (prior.feed_published_at || terminalAt)
+        : isPublished ? (row.t_published || prior.feed_published_at || terminalAt)
+          : prior.feed_published_at || null,
+      metadata: {
+        ...(prior.metadata && typeof prior.metadata === "object" ? prior.metadata : {}),
+        handle: row.handle || null, has_final: Boolean(row.has_final),
+        source_downloaded_at: row.t_user_downloaded || (deleted ? terminalAt : null),
+        source_duration: row.final_duration ?? row.duration_src ?? null,
+        excluded: deleted, source_status: row.status, source_deleted_at: deleted ? terminalAt : null,
+      },
+    });
+  }
+  for (const prior of existingRows || []) {
+    const id = String(prior.source_order_id);
+    if (prior.source_status !== "approved" || factoryIds.has(id)) continue;
+    const at = prior.feed_published_at || prior.updated_at || new Date().toISOString();
+    rows.push({
+      source_order_id: id, order_number: Number(id) || null,
+      source_status: "deleted", download_status: "downloaded", feed_status: "published",
+      feed_published_at: at, updated_at: new Date().toISOString(),
+      metadata: { ...(prior.metadata || {}), excluded: true, source_status: "missing_from_factory", source_deleted_at: at },
+    });
+  }
+  if (rows.length) {
+    const { error } = await supabase.from("publication_orders").upsert(rows, { onConflict: "source_order_id" });
+    if (error) throw error;
+  }
+}
+
 async function connection(supabase: any) {
   const { data, error } = await supabase.from("instagram_connections").select("instagram_user_id,username,access_token,scopes")
     .order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -286,6 +352,7 @@ Deno.serve(async (req: Request) => {
     }
     if (mode === "run" && !config.enabled && body.allow_manual !== true) return reply({ error: "Robô desativado." }, 409);
 
+    await syncFactoryOrders(supabase);
     const ig = await connection(supabase);
     const state = await targetState(supabase);
     const eligible = state.orders.filter((o: any) => o.source_status === "approved" && o.download_status === "not_downloaded" && o.feed_status === "pending");
