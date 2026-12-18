@@ -130,8 +130,8 @@ Deno.serve(async (req: Request) => {
     const pendingDownload = activeOrders.filter((row: any) =>
       row.download_status === "not_downloaded" && row.metadata?.has_final === true
     ).length;
-    const downloaded = approved.filter((row: any) => row.download_status === "downloaded").length;
-    const published = approved.filter((row: any) => row.feed_status === "published").length;
+    const downloaded = activeOrders.filter((row: any) => row.download_status === "downloaded").length;
+    const published = activeOrders.filter((row: any) => row.feed_status === "published").length;
     const failed = activeOrders.filter((row: any) => row.feed_status === "failed").length;
     const availableForPublication = activeOrders.filter((row: any) => row.feed_status !== "published").length;
 
@@ -147,12 +147,12 @@ Deno.serve(async (req: Request) => {
     // Recalcula o saldo desde a primeira importação de ordens. Assim, dias
     // sem publicações acumulam a meta de 3 e não reiniciam a cota no dia seguinte.
     // Só contam publicações confirmadas pelo Instagram (feed_status=published).
-    const firstImported = approved
+    const firstImported = activeOrders
       .map((row: any) => row.imported_at ? localDate(new Date(row.imported_at)) : null)
       .filter((value: string | null): value is string => Boolean(value))
       .sort()[0] || today;
     const publishedByDate = new Map<string, number>();
-    for (const row of approved as any[]) {
+    for (const row of activeOrders as any[]) {
       if (row.feed_status !== "published" || !row.feed_published_at) continue;
       const key = localDate(new Date(row.feed_published_at));
       publishedByDate.set(key, (publishedByDate.get(key) || 0) + 1);
@@ -234,7 +234,7 @@ Deno.serve(async (req: Request) => {
       instagram_connected: Boolean(instagramConnection),
       instagram_username: instagramConnection?.username || null,
       publish_permission: publishPermission,
-      source_order_count: approved.length,
+      source_order_count: activeOrders.length,
       source_updated_at: new Date().toISOString(),
       no_orders: availableForPublication === 0,
       available_for_publication: availableForPublication,
@@ -259,8 +259,16 @@ Deno.serve(async (req: Request) => {
       low_stock: availableForPublication > 0 && availableForPublication <= 3,
       queue: activeOrders.map((row: any) => ({
         order_number: row.order_number,
+        source_status: row.source_status,
         download_status: row.download_status,
         feed_status: row.feed_status,
+      })),
+      orders_table: approved.map((row: any) => ({
+        order_number: row.order_number,
+        source_status: row.source_status,
+        download_status: row.download_status,
+        feed_status: row.feed_status,
+        excluded: row.source_status === "deleted" || row.metadata?.excluded === true,
       })),
       stock_history: (history || []).reverse().map((row: any) => ({
         label: String(row.snapshot_date).slice(5),
