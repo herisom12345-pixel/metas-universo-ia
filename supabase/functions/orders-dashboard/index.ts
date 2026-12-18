@@ -23,15 +23,17 @@ function localDate(date: Date) {
 }
 
 async function readFactoryOrders() {
-  const response = await fetch(FACTORY_API + "/api/videos?status=approved&limit=all", {
+  const response = await fetch(FACTORY_API + "/api/videos?limit=all", {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(110000),
   });
   if (!response.ok) throw new Error("Fábrica respondeu HTTP " + response.status);
   const body = await response.json();
-  if (!Array.isArray(body.videos)) throw new Error("Resposta da fábrica sem a lista de vídeos aprovados.");
+  if (!Array.isArray(body.videos)) throw new Error("Resposta da fábrica sem a lista de ordens.");
   return body.videos
-    .filter((row: any) => row.status === "approved" && row.id !== null && row.id !== undefined)
+    .filter((row: any) => row.id !== null && row.id !== undefined &&
+      (row.status === "approved" || row.status === "deleted" ||
+       (row.status === "rejected" && /Excluída manualmente/i.test(String(row.error || "")))))
     .sort((a: any, b: any) => Number(a.id) - Number(b.id));
 }
 
@@ -48,26 +50,42 @@ Deno.serve(async (req: Request) => {
     const factoryOrders = await readFactoryOrders();
 
     if (factoryOrders.length) {
+      const sourceIds = factoryOrders.map((row: any) => String(row.id));
+      const { data: existingRows, error: existingRowsError } = await supabase
+        .from("publication_orders")
+        .select("source_order_id,download_status,feed_status,feed_published_at,metadata")
+        .in("source_order_id", sourceIds);
+      if (existingRowsError) throw existingRowsError;
+      const existingById = new Map((existingRows || []).map((item: any) =>
+        [String(item.source_order_id), item]));
       const rows = factoryOrders.map((row: any) => {
-        const item: Record<string, unknown> = {
+        const prior: any = existingById.get(String(row.id)) || {};
+        const legacyDeleted = row.status === "rejected" && /Excluída manualmente/i.test(String(row.error || ""));
+        const deleted = row.status === "deleted" || legacyDeleted;
+        const deletedAt = row.t_deleted || row.t_published || row.t_rejected || row.created_at || new Date().toISOString();
+        return {
           source_order_id: String(row.id),
           order_number: Number(row.id),
           caption: String(row.caption_final || ""),
           video_url: row.has_final ? FACTORY_API + "/api/media/" + encodeURIComponent(String(row.id)) + "/final" : null,
-          source_status: "approved",
+          source_status: deleted ? "deleted" : "approved",
           source_created_at: row.created_at || null,
           updated_at: new Date().toISOString(),
+          download_status: deleted || row.t_user_downloaded || prior.feed_status === "published"
+            ? "downloaded" : prior.download_status || "not_downloaded",
+          feed_status: deleted ? "published" : prior.feed_status || "pending",
+          feed_published_at: deleted ? (prior.feed_published_at || deletedAt) : prior.feed_published_at || null,
           metadata: {
+            ...(prior.metadata && typeof prior.metadata === "object" ? prior.metadata : {}),
             handle: row.handle || null,
             has_final: Boolean(row.has_final),
-            source_downloaded_at: row.t_user_downloaded || null,
+            source_downloaded_at: row.t_user_downloaded || (deleted ? deletedAt : null),
             source_duration: row.final_duration ?? row.duration_src ?? null,
+            excluded: deleted,
+            source_status: row.status,
+            source_deleted_at: deleted ? deletedAt : null,
           },
         };
-        // A Fábrica só registra o download manual. Não sobrescreva um download
-        // já confirmado pela Meta.IA quando a origem ainda não tiver esse carimbo.
-        if (row.t_user_downloaded) item.download_status = "downloaded";
-        return item;
       });
       const { error: upsertError } = await supabase.from("publication_orders")
         .upsert(rows, { onConflict: "source_order_id" });
@@ -77,24 +95,25 @@ Deno.serve(async (req: Request) => {
     const { data: orders, error: ordersError } = await supabase
       .from("publication_orders")
       .select("id,source_order_id,order_number,source_status,download_status,feed_status,feed_published_at,imported_at,metadata")
-      .eq("source_status", "approved")
+      .in("source_status", ["approved", "deleted"])
       .order("order_number", { ascending: true, nullsFirst: false })
       .limit(2000);
     if (ordersError) throw ordersError;
 
     const approved = orders || [];
-    const pendingDownload = approved.filter((row: any) =>
+    const activeOrders = approved.filter((row: any) => row.source_status === "approved");
+    const pendingDownload = activeOrders.filter((row: any) =>
       row.download_status === "not_downloaded" && row.metadata?.has_final === true
     ).length;
     const downloaded = approved.filter((row: any) => row.download_status === "downloaded").length;
     const published = approved.filter((row: any) => row.feed_status === "published").length;
-    const failed = approved.filter((row: any) => row.feed_status === "failed").length;
-    const availableForPublication = approved.filter((row: any) => row.feed_status !== "published").length;
+    const failed = activeOrders.filter((row: any) => row.feed_status === "failed").length;
+    const availableForPublication = activeOrders.filter((row: any) => row.feed_status !== "published").length;
 
     const { error: stockUpsertError } = await supabase.from("publication_stock_history").upsert({
       snapshot_date: today,
       pending_download: pendingDownload,
-      approved_total: approved.length,
+      approved_total: activeOrders.length,
       downloaded_total: downloaded,
       checked_at: new Date().toISOString(),
     }, { onConflict: "snapshot_date" });
@@ -118,28 +137,34 @@ Deno.serve(async (req: Request) => {
       date.setUTCDate(date.getUTCDate() + 1);
       return date.toISOString().slice(0, 10);
     };
+    const { data: todayTargetRow, error: todayTargetError } = await supabase
+      .from("publication_daily_targets").select("target_override").eq("target_date", today).maybeSingle();
+    if (todayTargetError) throw todayTargetError;
+    const targetOverride = todayTargetRow?.target_override == null ? null : Number(todayTargetRow.target_override);
     const dailyTargets: any[] = [];
     let carry = 0;
     let baseTarget = 3;
     let targetTotal = 3;
     let completedToday = 0;
     let carryIn = 0;
-    for (let day = firstImported; day <= today; day = addDay(day)) {
+    for (let day = firstImported; day <= addDay(today); day = addDay(day)) {
       const completed = publishedByDate.get(day) || 0;
-      const target = 3 + carry;
+      const dailyCarryIn = day === today && targetOverride !== null ? Math.max(0, targetOverride - 3) : carry;
+      const target = 3 + dailyCarryIn;
       const carryOut = Math.max(0, target - completed);
       dailyTargets.push({
         target_date: day,
         base_target: 3,
-        carry_in: carry,
+        carry_in: dailyCarryIn,
         target_total: target,
         completed_count: completed,
         carry_out: carryOut,
+        target_override: day === today ? targetOverride : null,
         updated_at: new Date().toISOString(),
       });
       if (day === today) {
         baseTarget = 3;
-        carryIn = carry;
+        carryIn = dailyCarryIn;
         targetTotal = target;
         completedToday = completed;
       }
@@ -157,6 +182,15 @@ Deno.serve(async (req: Request) => {
       .upsert(dailyTargets, { onConflict: "target_date" });
     if (targetsError) throw targetsError;
     const remainingToday = Math.max(0, targetTotal - completedToday);
+    // Previsão de cobertura: considera a meta pendente de hoje, o saldo levado para amanhã e depois a meta-base de 3/dia.
+    let stockLeft = availableForPublication;
+    let stockDays = 0;
+    while (stockLeft > 0 && stockDays < 3660) {
+      const dailyQuota = stockDays === 0 ? Math.max(3, remainingToday) : stockDays === 1 ? 3 + remainingToday : 3;
+      stockLeft -= dailyQuota;
+      stockDays++;
+    }
+    const stockEndDate = stockDays > 0 ? (() => { const date = new Date(today + "T12:00:00Z"); date.setUTCDate(date.getUTCDate() + stockDays - 1); return date.toISOString().slice(0, 10); })() : null;
 
     const { data: history, error: historyError } = await supabase
       .from("publication_stock_history").select("snapshot_date,pending_download,approved_total,downloaded_total")
@@ -179,7 +213,10 @@ Deno.serve(async (req: Request) => {
       source_updated_at: new Date().toISOString(),
       no_orders: availableForPublication === 0,
       available_for_publication: availableForPublication,
-      pending_feed: approved.filter((row: any) => row.feed_status === "pending").length,
+      daily_base_target: 3,
+      stock_days: stockDays,
+      stock_end_date: stockEndDate,
+      pending_feed: activeOrders.filter((row: any) => row.feed_status === "pending").length,
       pending_download: pendingDownload,
       downloaded,
       published_total: published,
@@ -187,10 +224,15 @@ Deno.serve(async (req: Request) => {
       target_base: baseTarget,
       carry_in: carryIn,
       target_total: targetTotal,
+      tomorrow_target: 3 + Math.max(0, targetTotal - completedToday),
       completed_today: completedToday,
       remaining_today: remainingToday,
+      // Indicadores refletem somente publicações realmente confirmadas pelo Instagram.
+      display_reset_today: false,
+      display_completed_today: completedToday,
+      display_remaining_today: remainingToday,
       low_stock: availableForPublication > 0 && availableForPublication <= 3,
-      queue: approved.slice(0, 30).map((row: any) => ({
+      queue: activeOrders.map((row: any) => ({
         order_number: row.order_number,
         download_status: row.download_status,
         feed_status: row.feed_status,
