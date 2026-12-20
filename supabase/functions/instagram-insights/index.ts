@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const APP_ID = "1985108555797843";
 const API_VERSION = "v27.0";
 const GRAPH = `https://graph.facebook.com/${API_VERSION}`;
-const REDIRECT_URI = "https://piewhfwladrfpbwnnpyv.supabase.co/functions/v1/instagram-insights";
+const REDIRECT_URI = "https://rpmfsknebjdyjdthvqmw.supabase.co/functions/v1/instagram-insights";
 const FRONTEND = "https://metas-universo-ia.vercel.app";
 const TARGET_USERNAME = "universo___ai";
 const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement"];
