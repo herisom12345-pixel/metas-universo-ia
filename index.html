@@ -80,7 +80,6 @@
 .order-chip.pending{background:#3c3020;color:#ffd18a}
 .order-chip.failed{background:#482b35;color:#ffabbc}
 #ordersTab .orders-history{height:150px}
-#ordersTab .prep-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px;max-width:300px}#ordersTab .prep-stages>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px;border:1px solid #303653;border-radius:8px;background:#111426}#ordersTab .prep-stages small{font-size:9px;color:#aeb8d4}#ordersTab .prep-stages .order-chip{font-size:9px;padding:4px 6px}#ordersTab .order-error{display:block;color:#ffabbc;margin-top:6px}
 #ordersTab .orders-history-item b{font-size:11px}
 #tablesTab .data-table-wrap{max-width:100%}
 @media(max-width:760px){
@@ -1042,20 +1041,6 @@ const productionLabel=(x)=>{
  const cls=['approved','published'].includes(v)?'done':['failed','rejected'].includes(v)?'failed':'pending';
  return '<span class="order-chip '+cls+'">'+label+'</span>';
 };
-const preparationDetails=(x)=>{
- const p=x.preparation&&typeof x.preparation==='object'?x.preparation:{};
- const get=(keys)=>{for(const k of keys){const v=p[k];if(v!==undefined&&v!==null&&v!=='')return v;}return null;};
- const fmtStage=(v)=>{
-  if(v===true||['done','completed','complete','cleaned','removed','found','ready','success'].includes(String(v).toLowerCase()))return '<span class="order-chip done">Concluído</span>';
-  if(v===false||['pending','processing','running','waiting'].includes(String(v).toLowerCase()))return '<span class="order-chip pending">Pendente</span>';
-  if(['failed','error'].includes(String(v).toLowerCase()))return '<span class="order-chip failed">Falhou</span>';
-  return '<span class="order-chip pending">Não informado</span>';
- };
- const cta=get(['cta_status','cta','ending_status']),cut=get(['cta_cut','cut_status','ending_cut']),meta=get(['metadata_status','metadata_cleaned','metadata']),ready=get(['final_status','video_ready','has_final']);
- const finalValue=ready===null?(x.has_final===true?true:null):ready;
- return '<div class="prep-stages"><div><small>CTA</small>'+fmtStage(cta)+'</div><div><small>Corte final</small>'+fmtStage(cut)+'</div><div><small>Metadados</small>'+fmtStage(meta)+'</div><div><small>Vídeo final</small>'+fmtStage(finalValue)+'</div></div>'+
- (!x.preparation?'<small class="table-sub">Etapas detalhadas ainda não recebidas da preparação da Fábrica; não serão marcadas como concluídas por suposição.</small>':'');
-};
 const queueEl=document.getElementById('ordersQueueTable');
 if(queueEl){
  const factoryTotal=Number(d.factory_total??queue.filter(x=>!x.historical).length);
@@ -1072,7 +1057,7 @@ if(queueEl){
    const hay=[x.order_number,x.handle,x.caption,x.source_status,x.error].join(' ').toLowerCase();
    return matchesFilter&&(!term||hay.includes(term));
   });
-  rowsEl.innerHTML=filtered.length?'<div class="orders-table-wrap"><table class="orders-queue-table"><thead><tr><th>Ordem</th><th>Criador</th><th>Produção</th><th>Download</th><th>Feed</th><th>Stories</th></tr></thead><tbody>'+filtered.map(x=>'<tr'+((x.excluded||x.source_status==='deleted')?' class="order-excluded"':'')+'><td data-label="Ordem"><strong>#'+escapeHtml(x.order_number??'—')+'</strong>'+(x.historical?'<small class="table-sub">Histórico</small>':'')+'</td><td data-label="Criador">'+(x.handle?'@'+escapeHtml(x.handle):'—')+'</td><td data-label="Produção">'+productionLabel(x)+preparationDetails(x)+(x.error?'<small class="table-sub order-error">'+escapeHtml(String(x.error).slice(0,240))+'</small>':'')+'</td><td data-label="Download">'+statusLabel(x.download_status,'download')+'</td><td data-label="Feed">'+statusLabel(x.feed_status,'feed')+'</td><td data-label="Stories">'+statusLabel(x.story_status,'feed')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhuma ordem corresponde ao filtro.</div>';
+  rowsEl.innerHTML=filtered.length?'<div class="orders-table-wrap"><table class="orders-queue-table"><thead><tr><th>Ordem</th><th>Criador</th><th>Produção</th><th>Download</th><th>Feed</th><th>Stories</th></tr></thead><tbody>'+filtered.map(x=>'<tr'+((x.excluded||x.source_status==='deleted')?' class="order-excluded"':'')+'><td data-label="Ordem"><strong>#'+escapeHtml(x.order_number??'—')+'</strong>'+(x.historical?'<small class="table-sub">Histórico</small>':'')+'</td><td data-label="Criador">'+(x.handle?'@'+escapeHtml(x.handle):'—')+'</td><td data-label="Produção">'+productionLabel(x)+(x.error?'<small class="table-sub">'+escapeHtml(String(x.error).slice(0,100))+'</small>':'')+'</td><td data-label="Download">'+statusLabel(x.download_status,'download')+'</td><td data-label="Feed">'+statusLabel(x.feed_status,'feed')+'</td><td data-label="Stories">'+statusLabel(x.story_status,'feed')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nenhuma ordem corresponde ao filtro.</div>';
  };
  drawRows();
  document.getElementById('ordersSearch')?.addEventListener('input',drawRows);
