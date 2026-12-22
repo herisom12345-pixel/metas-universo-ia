@@ -373,6 +373,21 @@ Deno.serve(async (req: Request) => {
       } catch (mediaError) {
         console.error("Falha ao atualizar ranking de publicações:", mediaError instanceof Error ? mediaError.message : mediaError);
       }
+      // Conta as publicações do dia usando a data local de Brasília.
+      // A métrica fica no mesmo snapshot diário usado pelo calendário de metas.
+      const postsToday = mediaItems.length
+        ? mediaItems.filter((media: any) => {
+            if (!media.timestamp) return false;
+            const mediaDate = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "America/Sao_Paulo",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+            }).format(new Date(media.timestamp));
+            return mediaDate === today;
+          }).length
+        : null;
+
       const rows = [{
         instagram_user_id: connection.instagram_user_id,
         metric_date: today,
@@ -381,7 +396,13 @@ Deno.serve(async (req: Request) => {
         reach: todayCached?.reach ?? null,
         profile_views: todayCached?.profile_views ?? null,
         // Mantém rankings, publicações e demais métricas já coletadas.
-        raw: { ...preservedRaw, views_week: viewsWeek, views_month: viewsMonth, media_rankings: mediaRankings },
+        raw: {
+          ...preservedRaw,
+          views_week: viewsWeek,
+          views_month: viewsMonth,
+          posts_today: postsToday === null ? (preservedRaw.posts_today ?? null) : String(postsToday),
+          media_rankings: mediaRankings,
+        },
         synced_at: new Date().toISOString(),
       }];
       if (rows.length) {
