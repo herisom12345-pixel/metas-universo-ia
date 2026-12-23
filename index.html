@@ -355,7 +355,7 @@ const fmt=n=>Number(n||0).toLocaleString("pt-BR");
 const pct=(a,g)=>g?Math.round(Number(a||0)/g*100):0;
 const dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 // Zera somente a apresentação de hoje; os registros reais e a automação não são alterados.
-const displayPosts=r=>Number(r?.raw?.posts_today??0);
+const displayPosts=r=>{const latest=metrics.slice().reverse().find(x=>x.raw?.posts_by_day&&typeof x.raw.posts_by_day==="object");const daily=latest?.raw?.posts_by_day;if(daily&&Object.prototype.hasOwnProperty.call(daily,r.metric_date))return Math.max(0,Number(daily[r.metric_date])||0);return Number(r?.raw?.posts_today??0);};
 const parseDate=s=>new Date(String(s).slice(0,10)+"T12:00:00");
 const shortDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
 const fullDate=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"});
