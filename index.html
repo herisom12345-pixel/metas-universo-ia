@@ -420,16 +420,12 @@ function dailyProgressChart(kind,metric,goal,color,label){
  const bounds=periodBounds(kind),startKey=dateKey(bounds.start),endKey=dateKey(bounds.end);
  const rows=metrics.filter(r=>r.metric_date>=startKey&&r.metric_date<=endKey).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
  if(!rows.length)return '<div class="chart-empty">Aguardando registros a partir de hoje neste período.</div>';
- const baselineRow=metrics.filter(r=>r.metric_date<startKey).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
- const baseline=Number(baselineRow?.followers_count??INITIAL_FOLLOWERS);
- let cumulativeViews=0,previous=Number(baselineRow?.raw?.views_month??0);
+ let cumulativeViews=0,cumulativeFollowers=0;
  const values=rows.map(r=>{
-  const dailyViews=dailyViewsForRow(r);
-  cumulativeViews+=dailyViews;
-  previous=Number(r.raw?.views_month??r.views??0);
   const date=parseDate(r.metric_date),elapsed=Math.min(Math.floor((date-bounds.start)/86400000)+1,Math.floor((bounds.end-bounds.start)/86400000)+1);
-  if(metric==="followers")cumulativeViews+=Number(dailyFollowersForRow(r)||0);
-  return {date,value:metric==="followers"?cumulativeViews:cumulativeViews,target:goal*elapsed/(Math.floor((bounds.end-bounds.start)/86400000)+1)};
+  if(metric==="followers")cumulativeFollowers+=Number(dailyFollowersForRow(r)||0);
+  else cumulativeViews+=Number(dailyViewsForRow(r)||0);
+  return {date,value:metric==="followers"?cumulativeFollowers:cumulativeViews,target:goal*elapsed/(Math.floor((bounds.end-bounds.start)/86400000)+1)};
  });
  const W=760,H=225,L=48,R=18,T=25,B=44,pw=W-L-R,ph=H-T-B,slot=pw/values.length,max=Math.max(goal,...values.map(v=>v.value),1)*1.12,y=v=>T+ph-v/max*ph,bar=Math.max(7,Math.min(32,slot*.42));let out="",targetPoints=[];
  for(let k=0;k<=4;k++){const yy=T+ph*k/4,v=max*(1-k/4);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#303550" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end" fill="#939bb9" font-size="10">'+compact(v)+'</text>';}
@@ -470,8 +466,8 @@ function renderHeatmaps(){
  const monthlyGoal=monthlyGoalFor(heatmapMonth);
  const cell=(day,value,goal,hasData,unit)=>{if(!hasData)return '<div class="heat-cell heat-empty" title="'+day+' · sem registro"><b>'+day+'</b><small>—</small><em>Sem dados</em></div>';const ratio=goal>0?value/goal:0,cls=ratio>=1?'heat-good':ratio>=.8?'heat-near':ratio>=.5?'heat-mid':'heat-low',percent=Math.round(ratio*100);return '<div class="heat-cell '+cls+'" title="'+day+' · '+fmt(value)+' '+unit+' · '+percent+'% da meta"><b>'+day+'</b><small>'+compact(value)+'</small><em>'+percent+'%</em></div>';};
  const build=(id,monthGoal,weeklyGoal,unit,getValue,has)=>{const dailyGoal=days?monthGoal/days:0;let out='<div class="heatmap-grid"><div class="heatmap-weekday">META</div>'+['D','S','T','Q','Q','S','S'].map(x=>'<div class="heatmap-weekday">'+x+'</div>').join('');let total=0,registered=0,elapsedDays=0,day=1,weekNo=0;const todayKey=dateKey(new Date());while(day<=days){weekNo++;let weekActual=0,weekExpectedDays=0,weekRegistered=0,weekCells='';for(let slot=0;slot<7;slot++){if(weekNo===1&&slot<first){weekCells+='<div></div>';continue;}if(day>days){weekCells+='<div></div>';continue;}const key=heatmapMonth+'-'+String(day).padStart(2,'0'),r=byDate.get(key),valid=!!r&&has(r),value=r?Number(getValue(r)||0):0;weekCells+=cell(day,value,dailyGoal,valid,unit);if(key<=todayKey){weekExpectedDays++;elapsedDays++;if(valid){weekActual+=value;weekRegistered++;total+=value;registered++;}}day++;}const weekGoal=weeklyGoal*weekExpectedDays/7,weekPct=weekGoal?Math.round(weekActual/weekGoal*100):null;out+='<div class="heat-week-label"><b>SEM '+weekNo+'</b><strong>'+(weekPct===null?'—':weekPct+'%')+'</strong><small>Real. '+fmt(weekActual)+' / Meta '+fmt(Math.round(weekGoal))+'<br>'+weekRegistered+'/'+weekExpectedDays+' dias</small></div>'+weekCells;}out+='</div><div class="heat-legend"><span><i style="background:#713b43"></i> Abaixo de 50%</span><span><i style="background:#85512e"></i> 50–79%</span><span><i style="background:#8b782e"></i> 80–99%</span><span><i style="background:#176246"></i> 100% ou mais</span><span><i style="background:#202438"></i> Sem registro</span></div>';const overall=monthGoal?Math.round(total/monthGoal*100):0,mean=elapsedDays?total/elapsedDays:0,targetMean=days?monthGoal/days:0;out+='<div class="heatmap-overall"><span>Média realizada: '+(registered?fmt(Math.round(mean))+' '+unit+'/dia':'Aguardando dados')+'<small>Meta média: '+fmt(Math.round(targetMean))+' '+unit+'/dia · Mês: '+fmt(total)+' / '+fmt(monthGoal)+' '+unit+' · '+registered+' dia(s) com registro</small></span><strong>'+(registered?overall+'%':'—')+'</strong></div>';document.getElementById(id).innerHTML=out;};
- build("followersHeatmap",monthlyGoal.followers,weeklyGoalFor(heatmapMonth+"-01").followers,"seguidores",dailyFollowers,r=>r.followers_count!==null&&r.followers_count!==undefined);
- build("viewsHeatmap",monthlyGoal.views,weeklyGoalFor(heatmapMonth+"-01").views,"views",dailyViews,r=>r.raw?.views_month!==null&&r.raw?.views_month!==undefined||r.views!==null&&r.views!==undefined);
+ build("followersHeatmap",monthlyGoal.followers,weeklyGoalFor(heatmapMonth+"-01").followers,"seguidores",dailyFollowers,r=>r.followers_count!==null&&r.followers_count!==undefined&&(r.metric_date!==dateKey(new Date())||dailyFollowersForRow(r)!==null));
+ build("viewsHeatmap",monthlyGoal.views,weeklyGoalFor(heatmapMonth+"-01").views,"views",dailyViews,r=>(r.raw?.views_month!==null&&r.raw?.views_month!==undefined||r.views!==null&&r.views!==undefined)&&(r.metric_date!==dateKey(new Date())||dailyViewsForRow(r)!==null));
  build("postsHeatmap",monthlyGoal.posts,GOALS.daily.posts*7,"posts",displayPosts,r=>r.raw?.posts_today!==null&&r.raw?.posts_today!==undefined);
  renderHeatmapGoalChecks();
 
