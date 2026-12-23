@@ -387,6 +387,7 @@ function dailyFollowersForRow(row){
  const latestWithDaily=metrics.slice().reverse().find(r=>r.raw?.follows_by_day&&typeof r.raw.follows_by_day==="object");
  const dailyMap=latestWithDaily?.raw?.follows_by_day;
  const exact=dailyMap?.[row.metric_date];
+ if(exact?.unavailable)return null;
  if(exact&&Number.isFinite(Number(exact.net)))return Number(exact.net);
  if(row.metric_date===dateKey(new Date()))return null;
  const previous=metrics.filter(r=>r.metric_date<row.metric_date).slice(-1)[0];
