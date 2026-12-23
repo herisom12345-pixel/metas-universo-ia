@@ -393,6 +393,15 @@ function dailyFollowersForRow(row){
  const previous=metrics.filter(r=>r.metric_date<row.metric_date).slice(-1)[0];
  return previous?Number(row.followers_count||0)-Number(previous.followers_count||0):Math.max(0,Number(row.followers_count||0)-INITIAL_FOLLOWERS);
 }
+function followerReconciliation(from,to){
+ const ordered=metrics.slice().filter(r=>r.metric_date>=from&&r.metric_date<=to).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
+ if(!ordered.length)return 0;
+ const previous=metrics.filter(r=>r.metric_date<from).sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0];
+ const baseline=Number(previous?.followers_count??INITIAL_FOLLOWERS);
+ const last=ordered[ordered.length-1],net=Number(last.followers_count||0)-baseline;
+ const known=ordered.reduce((sum,row)=>{const value=dailyFollowersForRow(row);return sum+(value===null?0:Number(value||0));},0);
+ return net-known;
+}
 function sumViewsInRange(rows,start,kind="month"){
  const ordered=rows.slice().sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
  return ordered.reduce((total,row)=>total+dailyViewsForRow(row),0);
@@ -704,6 +713,7 @@ function mgWeekStart(key){const d=parseDate(key);d.setDate(d.getDate()-d.getDay(
 function mgSumRange(field,from,to){
  const rows=managementSeries(field);let total=0,has=false;
  rows.forEach(r=>{if(r.date>=from&&r.date<=to&&r.value!==null){total+=Number(r.value||0);has=true;}});
+ if(field==="followers"&&has)total+=followerReconciliation(from,to);
  return has?total:null;
 }
 function mgGoal(field,key,period){
@@ -722,6 +732,10 @@ function chartBuckets(field){
   for(let k=first;k<=end;k=mgAddDays(k,1)){
    const d=parseDate(k),week=mgWeekStart(k);
    out.push({k,v:rows.find(x=>x.date===k)?.value??null,goal:mgGoal(field,k,"day"),label:["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][d.getDay()]+" "+Number(k.slice(8)),sub:k===today?"hoje":"",current:k===today,future:k>today,week});
+  }
+  if(field==="followers"){
+   const adjustment=followerReconciliation(first,end);
+   if(adjustment>0)out.push({k:"ajuste-sem-data",v:adjustment,goal:0,label:"Ajuste",sub:"sem data",current:false,future:false,week:currentWeek});
   }
   return out;
  }
