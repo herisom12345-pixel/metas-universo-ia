@@ -1095,22 +1095,16 @@ async function loadStatus(){const j=await api("status");connected=!!j.connected;
 async function syncNow(force=false){if(syncBusy)return;syncBusy=true;const b=document.getElementById("syncBtn");b.disabled=true;b.textContent="Atualizando…";try{const j=await api(force?"sync&force=1":"sync");if(!j.connected)throw new Error(j.error||"Instagram não conectado");connected=true;metrics=j.metrics||[];try{localStorage.setItem("metas_universo_metrics_cache",JSON.stringify(metrics.slice(-500)));}catch(e){}document.getElementById("connectionStatus").textContent="Instagram conectado · atualização automática ativa";document.getElementById("connectionStatus").className="status good";const cb=document.getElementById("connectBtn");cb.textContent="Instagram conectado ✓";cb.disabled=true;cb.title="Conexão salva no Supabase. Não é necessário reconectar ao abrir o aplicativo.";document.getElementById("updatedAt").textContent="Atualizado "+new Date(j.syncedAt||Date.now()).toLocaleString("pt-BR");render();}catch(e){console.error(e);const msg=String(e.message||e);document.getElementById("updatedAt").textContent="Falha na atualização automática: "+msg;if(/invalid oauth|access token|token.*(invalid|expired)|error validating client secret|#190/i.test(msg)){connected=false;const s=document.getElementById("connectionStatus");s.textContent="Conexão precisa ser renovada";s.className="status warn";const cb=document.getElementById("connectBtn");cb.textContent="Reconectar Instagram";cb.disabled=false;}}finally{syncBusy=false;b.disabled=false;b.textContent="↻ Atualizar agora";}}
 async function manualPublish(){
  if(!connected){alert("O Instagram ainda não foi confirmado como conectado. Atualize a conexão antes de publicar.");return;}
- const token=prompt("Informe o código de autorização do robô de Feed:");
- if(!token||!token.trim())return;
  if(!confirm("O Meta.IA vai publicar uma única ordem aprovada ainda não baixada. A execução será confirmada pela Meta antes de atualizar o status. Deseja continuar?"))return;
  const b=document.getElementById("manualPublishBtn");b.disabled=true;b.textContent="Publicando…";
  try{
-  const r=await fetch(PUBLICATION_API,{method:"POST",headers:{"Content-Type":"application/json","x-automation-token":token.trim()},body:JSON.stringify({mode:"run",allow_manual:true}),cache:"no-store",signal:AbortSignal.timeout(140000)});
+  const r=await fetch(API+"?action=manual-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",cache:"no-store",signal:AbortSignal.timeout(140000)});
   const d=await r.json();
   if(!r.ok)throw new Error(d.error||"Falha na publicação.");
   const list=Array.isArray(d.published_this_run)?d.published_this_run:[];
-  if(list.length){
-   alert("Publicação confirmada pela Meta: "+list.map(x=>"#"+x.order_number).join(", ")+". Restam "+Number(d.remaining||0)+" para a meta de hoje.");
-  }else if(d.skipped){
-   alert("Nenhuma publicação iniciada: "+d.skipped+".");
-  }else{
-   alert("Nenhum vídeo foi confirmado como publicado."+(d.stopped_reason?" Motivo: "+d.stopped_reason:""));
-  }
+  if(list.length)alert("Publicação confirmada pela Meta: "+list.map(x=>"#"+x.order_number).join(", ")+". Restam "+Number(d.remaining||0)+" para a meta de hoje.");
+  else if(d.skipped)alert("Nenhuma publicação iniciada: "+d.skipped+".");
+  else alert("Nenhum vídeo foi confirmado como publicado."+(d.stopped_reason?" Motivo: "+d.stopped_reason:""));
   await loadStatus();await renderOrdersDashboard(true);
  }catch(e){alert("Não foi possível concluir a publicação: "+e.message);console.error(e);}
  finally{b.disabled=false;b.textContent="▶ Publicar próxima ordem não baixada";}
