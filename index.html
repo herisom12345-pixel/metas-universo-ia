@@ -248,7 +248,7 @@
 <p class="follower-forecast-note" id="followerForecastNote">Estimativa baseada no saldo atual e nas metas mensais configuradas.</p></section>
 </section>
 
-<section id="managementTab" hidden><p class="period-caption">Ver período</p><div class="period-switch" role="tablist" aria-label="Período"><button id="periodDay" onclick="setPeriod('day')">☀️ Diário</button><button id="periodWeek" class="active" onclick="setPeriod('week')">📅 Semana</button><button id="periodMonth" onclick="setPeriod('month')">🗓 Mês</button></div><p class="sub" id="periodLabel" style="margin:8px 2px 0"></p><div class="section"><h2>Seguidores</h2><span class="hint" id="followersHint"></span></div><section class="panel mg-chart followers-daily" id="followersDaily"></section><div class="section"><h2>Visualizações</h2><span class="hint" id="viewsHint"></span></div><section class="panel mg-chart views-chart" id="viewsDaily"></section><div class="section"><h2>Publicações</h2><span class="hint" id="postsHint"></span></div><section class="panel mg-chart posts-chart" id="postsDaily"></section></section>
+<section id="managementTab" hidden><p class="period-caption">Ver período</p><div class="period-switch" role="tablist" aria-label="Período"><button id="periodDay" onclick="setPeriod('day')">☀️ Diário</button><button id="periodWeek" class="active" onclick="setPeriod('week')">📅 Semana</button><button id="periodWeekday" onclick="setPeriod('weekday')">📊 Dia da semana</button><button id="periodMonth" onclick="setPeriod('month')">🗓 Mês</button></div><p class="sub" id="periodLabel" style="margin:8px 2px 0"></p><div class="section"><h2>Seguidores</h2><span class="hint" id="followersHint"></span></div><section class="panel mg-chart followers-daily" id="followersDaily"></section><div class="section"><h2>Visualizações</h2><span class="hint" id="viewsHint"></span></div><section class="panel mg-chart views-chart" id="viewsDaily"></section><div class="section"><h2>Publicações</h2><span class="hint" id="postsHint"></span></div><section class="panel mg-chart posts-chart" id="postsDaily"></section></section>
 <section id="rankingTab" hidden><div class="ranking-hero"><div class="eyebrow">LIGA UNIVERSO IA · TEMPORADA ATUAL</div><h2>🏆 Ranking dos Posts</h2><p>Disputa entre as publicações do seu Instagram. Cada post entra em campo com seus números reais de visualizações, comentários e curtidas.</p></div><div class="ranking-tabs"><button class="active" data-ranking="general" onclick="showRanking('general')">🏆 Geral</button><button data-ranking="views" onclick="showRanking('views')">👁 Views</button><button data-ranking="follows" onclick="showRanking('follows')">👥 Seguidores</button><button data-ranking="shares" onclick="showRanking('shares')">↗ Compartilhamento</button></div><div id="rankingLeague"></div><p class="league-note" id="rankingNote">O ranking considera até 30 publicações recentes retornadas pela Meta. O geral calcula uma pontuação equilibrada: média do desempenho relativo em views, comentários e curtidas. Atualização ao abrir esta aba e automaticamente a cada 15 minutos. Publicações sem métrica de visualizações não recebem valor inventado.</p></section>
 <section id="campeonatoTab" hidden>
 <div class="ranking-hero"><div class="eyebrow">CAMPEONATO MENSAL · TEMPORADA ATUAL</div><h2>🏆 Campeonato Universo IA</h2><p>Confrontos automáticos entre as publicações do nosso Feed e os vídeos das outras IAs. O jogo começa quando o primeiro dos dois publica; dados atualizados automaticamente a cada minuto. Vitória = 3 pontos · empate = 1 · derrota = 0.</p></div>
@@ -684,7 +684,7 @@ function render(){
 function managementCard(title,kicker,statusClass,status,actual,goal,percent,period,advice){return '<div class="mg-kicker">'+kicker+'</div><h3>'+title+'</h3><span class="mg-status '+statusClass+'">'+status+'</span><div class="mg-main">'+actual+'</div><div class="mg-meta">'+period+' · Meta: '+goal+'</div><div class="mg-progress"><i style="width:'+Math.min(100,Math.max(0,percent))+'%"></i></div><div class="mg-meta">'+percent+'% da meta</div><div class="mg-advice">'+advice+'</div>';}
 function managementGrade(actual,expected,hasData,inProgress=false){if(!hasData)return {cls:"warn",label:"Aguardando dados"};if(actual>=expected)return {cls:"good",label:"Bom ritmo"};if(inProgress)return {cls:"warn",label:"Em andamento"};if(actual>=expected*.7)return {cls:"warn",label:"Atenção"};return {cls:"bad",label:"Precisa melhorar"};}
 let mgPeriod="week";
-function setPeriod(p){mgPeriod=p;["day","week","month"].forEach(k=>{const b=document.getElementById("period"+k[0].toUpperCase()+k.slice(1));if(b)b.classList.toggle("active",k===p);});renderManagement();}
+function setPeriod(p){mgPeriod=p;["day","week","weekday","month"].forEach(k=>{const b=document.getElementById("period"+k[0].toUpperCase()+k.slice(1));if(b)b.classList.toggle("active",k===p);});renderManagement();}
 
 function managementSeries(field){
  const localToday=dateKey(new Date());const rows=metrics.slice().filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.metric_date||""))&&r.metric_date<=localToday).sort((a,b)=>a.metric_date.localeCompare(b.metric_date));
@@ -714,6 +714,14 @@ function chartBuckets(field){
  const today=dateKey(new Date()),rows=managementSeries(field),first=rows[0]?.date||today;
  const firstWeek=mgWeekStart(first),currentWeek=mgWeekStart(today);
  const months=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+ if(mgPeriod==="weekday"){
+  const names=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],out=[];
+  for(let i=0;i<7;i++){
+   const k=mgAddDays(currentWeek,i),row=rows.find(x=>x.date===k),future=k>today;
+   out.push({k,v:future?null:(row?.value??null),goal:mgGoal(field,k,"day"),label:names[i],sub:shortDate(parseDate(k)),current:k===today,future,week:currentWeek});
+  }
+  return out.sort((a,b)=>{if(a.v===null&&b.v!==null)return 1;if(b.v===null&&a.v!==null)return -1;return Number(b.v||0)-Number(a.v||0);});
+ }
  if(mgPeriod==="day"){
   const end=mgAddDays(currentWeek,6),out=[];
   for(let k=first;k<=end;k=mgAddDays(k,1)){
@@ -740,7 +748,7 @@ function chartBuckets(field){
  return out;
 }
 function mgChart(elId,field,opts){
- const today=dateKey(new Date()),data=chartBuckets(field),daily=mgPeriod==="day";
+ const today=dateKey(new Date()),data=chartBuckets(field),daily=mgPeriod==="day"||mgPeriod==="weekday";
  const H=248,baseY=192,topY=42,plotH=baseY-topY,avail=Math.max(280,(document.getElementById(elId).clientWidth||392)-32);
  let W=Math.max(avail,data.length*58+16),colW=(W-16)/Math.max(1,data.length);
  if(!daily){W=avail;colW=(W-16)/Math.max(1,data.length);}
@@ -774,7 +782,7 @@ function renderDailyCharts(){
 }
 function renderManagement(){
  const now=new Date(),today=dateKey(now),start=mgPeriod==="day"?today:mgPeriod==="week"?mgWeekStart(today):today.slice(0,7)+"-01",end=mgPeriod==="day"?today:mgPeriod==="week"?mgAddDays(start,6):today.slice(0,7)+"-"+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,"0");
- const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end))+" (domingo a sábado)":"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end))+" (domingo a sábado)":mgPeriod==="weekday"?"Ranking dos dias desta semana · valores individuais, do maior para o menor":"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
  ["followersHint","viewsHint","postsHint"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent="Arraste para ver desde "+shortDate(parseDate(metrics[0]?.metric_date||today));});
  renderDailyCharts();
 }
