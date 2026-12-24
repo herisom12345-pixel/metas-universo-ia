@@ -716,9 +716,9 @@ function chartBuckets(field){
  const months=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
  if(mgPeriod==="weekday"){
   const names=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],out=[];
-  for(let i=0;i<7;i++){
-   const k=mgAddDays(currentWeek,i),row=rows.find(x=>x.date===k),future=k>today;
-   out.push({k,v:future?null:(row?.value??null),goal:mgGoal(field,k,"day"),label:names[i],sub:shortDate(parseDate(k)),current:k===today,future,week:currentWeek});
+  for(let i=0;i<=parseDate(today).getDay();i++){
+   const k=mgAddDays(currentWeek,i),row=rows.find(x=>x.date===k);
+   out.push({k,v:row?.value??null,goal:mgGoal(field,k,"day"),label:names[i],sub:shortDate(parseDate(k)),current:k===today,future:false,week:currentWeek});
   }
   return out.sort((a,b)=>{if(a.v===null&&b.v!==null)return 1;if(b.v===null&&a.v!==null)return -1;return Number(b.v||0)-Number(a.v||0);});
  }
