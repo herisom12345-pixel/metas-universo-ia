@@ -721,7 +721,7 @@ function chartBuckets(field){
    const valid=matching.filter(r=>r.value!==null&&r.value!==undefined&&Number.isFinite(Number(r.value)));
    const total=valid.length?valid.reduce((sum,r)=>sum+Number(r.value||0),0):null;
    const goal=matching.reduce((sum,r)=>sum+mgGoal(field,r.date,"day"),0);
-   out.push({k:matching[0]?.date||currentWeek,v:total,goal,label:names[i],sub:matching.length?matching.length+" ocorrência"+(matching.length===1?"":"s"):"sem dados",current:false,future:false,week:currentWeek});
+   out.push({k:matching[0]?.date||currentWeek,v:total,goal,label:names[i],sub:matching.length?matching.length+" dia"+(matching.length===1?"":"s"):"sem dados",current:false,future:false,week:currentWeek});
   }
   out.sort((a,b)=>{if(a.v===null&&b.v!==null)return 1;if(b.v===null&&a.v!==null)return -1;return Number(b.v||0)-Number(a.v||0);});
   if(out.length)out[0].current=true;
@@ -755,7 +755,7 @@ function chartBuckets(field){
 function mgChart(elId,field,opts){
  const today=dateKey(new Date()),data=chartBuckets(field),daily=mgPeriod==="day"||mgPeriod==="weekday";
  const H=248,baseY=192,topY=42,plotH=baseY-topY,avail=Math.max(280,(document.getElementById(elId).clientWidth||392)-32);
- let W=Math.max(avail,data.length*58+16),colW=(W-16)/Math.max(1,data.length);
+ let W=Math.max(avail,data.length*(mgPeriod==="weekday"?104:58)+16),colW=(W-16)/Math.max(1,data.length);
  if(!daily){W=avail;colW=(W-16)/Math.max(1,data.length);}
  const slot=colW,barW=daily?Math.min(54,Math.max(38,slot*.62)):Math.min(64,Math.max(40,slot*.58));
  const sorted=data.map(d=>d.v).filter(v=>v!==null&&v!==undefined&&v>0).sort((a,b)=>b-a);
@@ -772,8 +772,8 @@ function mgChart(elId,field,opts){
  svg+='<line x1="8" x2="'+(W-8)+'" y1="'+baseY+'" y2="'+baseY+'" stroke="#3a4066" stroke-width="1.5"/>';
  data.forEach((d,i)=>{const cx=8+slot*i+slot/2;if(d.v!==null&&d.v!==undefined){const h=Math.max(6,baseY-y(d.v)),ratio=pace(d),fill=d.current?'url(#grad-'+field+')':d.partial?'#454b74':ratio>=1?'url(#grad-'+field+')':ratio>=.6?'#d99a3d':'#c94f63';if(d.current)svg+='<rect x="'+(cx-barW/2-5)+'" y="'+(baseY-h-5)+'" width="'+(barW+10)+'" height="'+(h+5)+'" rx="10" fill="none" stroke="#fff" stroke-opacity=".25" stroke-dasharray="4 4"/>';svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-h)+'" width="'+barW+'" height="'+h+'" rx="8" fill="'+fill+'"/><text class="fd-val" x="'+cx+'" y="'+(baseY-h-10)+'" text-anchor="middle">'+(opts.plus&&d.v>0?"+":"")+fmt(d.v)+'</text>';}else svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-7)+'" width="'+barW+'" height="7" rx="3.5" fill="none" stroke="#454b74" stroke-dasharray="4 4"/>';svg+='<text x="'+cx+'" y="'+(baseY+22)+'" text-anchor="middle" '+(d.current?'fill="#fff" font-weight="850"':'')+'>'+d.label+'</text>';if(d.sub)svg+='<text x="'+cx+'" y="'+(baseY+40)+'" text-anchor="middle">'+d.sub+'</text>';});
  let path="";data.forEach((d,i)=>{const x1=i===0?8:8+slot*i,x2=i===data.length-1?W-8:8+slot*(i+1),gy=y(d.goal||0);path+=(i===0?"M":"L")+x1+","+gy+"L"+x2+","+gy;});svg+='<path d="'+path+'" fill="none" stroke="#ffd18a" stroke-width="2.2" stroke-dasharray="8 6" stroke-linecap="round"/>';
- const cur=data.find(d=>d.current)||data[data.length-1],goalAbove=(cur.goal||0)>cap,goalValue=(opts.plus?"+":"")+fmt(Math.round(cur.goal)),goalLabel=(mgPeriod==="day"?"Meta: ~"+goalValue+"/dia":mgPeriod==="weekday"?"Meta total no período":mgPeriod==="week"?"Meta: "+goalValue+"/semana":"Meta: "+goalValue+"/mês")+(goalAbove?" ↑":"");
- svg+='<text class="fd-goal-label" x="'+(W-10)+'" y="'+Math.max(16,y(cur.goal||0)-10)+'" text-anchor="end">'+goalLabel+'</text></svg>';
+ const cur=data.find(d=>d.current)||data[data.length-1],goalAbove=(cur.goal||0)>cap,goalValue=(opts.plus?"+":"")+fmt(Math.round(cur.goal)),goalLabel=mgPeriod==="weekday"?"":(mgPeriod==="day"?"Meta: ~"+goalValue+"/dia":mgPeriod==="week"?"Meta: "+goalValue+"/semana":"Meta: "+goalValue+"/mês")+(goalAbove?" ↑":"");
+ if(goalLabel)svg+='<text class="fd-goal-label" x="'+(W-10)+'" y="'+Math.max(16,y(cur.goal||0)-10)+'" text-anchor="end">'+goalLabel+'</text>';svg+='</svg>';
  const real=cur.v,goal=cur.goal,p=real===null||real===undefined?0:pct(real,goal),unit=field==="followers"?"seguidores":field==="views"?"views":"publicações",title=mgPeriod==="day"?"Hoje":mgPeriod==="weekday"?"Dia da semana":mgPeriod==="week"?"Semana":"Mês",pending=real===null||real===undefined;
  const cons=pending?'aguardando <small>de '+(opts.plus?"+":"")+fmt(Math.round(goal))+" "+unit+"</small>":(opts.plus&&real>0?"+":"")+fmt(real)+' <small>de '+(opts.plus?"+":"")+fmt(Math.round(goal))+" "+unit+" ·</small> <span>"+p+"%</span>";
  const note=field==="views"&&Number(metrics.at(-1)?.raw?.views_today_partial||0)>0?"Hoje parcial: "+fmt(metrics.at(-1).raw.views_today_partial)+" views dos vídeos de hoje — total oficial fecha amanhã.":"";
