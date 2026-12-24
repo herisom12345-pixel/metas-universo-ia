@@ -716,11 +716,16 @@ function chartBuckets(field){
  const months=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
  if(mgPeriod==="weekday"){
   const names=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],out=[];
-  for(let i=0;i<=parseDate(today).getDay();i++){
-   const k=mgAddDays(currentWeek,i),row=rows.find(x=>x.date===k);
-   out.push({k,v:row?.value??null,goal:mgGoal(field,k,"day"),label:names[i],sub:shortDate(parseDate(k)),current:k===today,future:false,week:currentWeek});
+  for(let i=0;i<7;i++){
+   const matching=rows.filter(r=>r.date<=today&&parseDate(r.date).getDay()===i);
+   const valid=matching.filter(r=>r.value!==null&&r.value!==undefined&&Number.isFinite(Number(r.value)));
+   const total=valid.length?valid.reduce((sum,r)=>sum+Number(r.value||0),0):null;
+   const goal=matching.reduce((sum,r)=>sum+mgGoal(field,r.date,"day"),0);
+   out.push({k:matching[0]?.date||currentWeek,v:total,goal,label:names[i],sub:matching.length?matching.length+" ocorrência"+(matching.length===1?"":"s"):"sem dados",current:false,future:false,week:currentWeek});
   }
-  return out.sort((a,b)=>{if(a.v===null&&b.v!==null)return 1;if(b.v===null&&a.v!==null)return -1;return Number(b.v||0)-Number(a.v||0);});
+  out.sort((a,b)=>{if(a.v===null&&b.v!==null)return 1;if(b.v===null&&a.v!==null)return -1;return Number(b.v||0)-Number(a.v||0);});
+  if(out.length)out[0].current=true;
+  return out;
  }
  if(mgPeriod==="day"){
   const end=mgAddDays(currentWeek,6),out=[];
@@ -761,15 +766,15 @@ function mgChart(elId,field,opts){
  let svg='<svg class="fd-svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="'+opts.label+'">';
  svg+='<defs><linearGradient id="grad-'+field+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+opts.c1+'"/><stop offset="1" stop-color="'+opts.c2+'"/></linearGradient><pattern id="stripes-'+field+'" width="12" height="12" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="'+opts.c2+'"/><rect width="6" height="12" fill="'+opts.c3+'"/></pattern></defs>';
  const group=daily?d=>d.week:mgPeriod==="week"?d=>d.k.slice(0,7):d=>d.k.slice(0,4);
- const monthNames=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];const groupLabel=g=>daily?Number(g.slice(8))+"–"+Number(mgAddDays(g,6).slice(8))+" "+monthNames[Number(g.slice(5,7))-1]:mgPeriod==="week"?monthNames[Number(g.slice(5,7))-1]+"/"+g.slice(2,4):g;
+ const monthNames=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];const groupLabel=g=>mgPeriod==="weekday"?"Período analisado":daily?Number(g.slice(8))+"–"+Number(mgAddDays(g,6).slice(8))+" "+monthNames[Number(g.slice(5,7))-1]:mgPeriod==="week"?monthNames[Number(g.slice(5,7))-1]+"/"+g.slice(2,4):g;
  let gi=0,groupIndex=0;
  while(gi<data.length){let gj=gi;while(gj+1<data.length&&group(data[gj+1])===group(data[gi]))gj++;const x1=8+slot*gi,x2=8+slot*(gj+1);if(groupIndex%2===0)svg+='<rect x="'+x1+'" y="'+(topY-20)+'" width="'+(x2-x1)+'" height="'+(baseY-topY+20)+'" rx="10" fill="#fff" fill-opacity=".035"/>';svg+='<text class="fd-week-label" x="'+((x1+x2)/2)+'" y="'+(topY-26)+'" text-anchor="middle">'+groupLabel(group(data[gi]))+'</text>';gi=gj+1;groupIndex++;}
  svg+='<line x1="8" x2="'+(W-8)+'" y1="'+baseY+'" y2="'+baseY+'" stroke="#3a4066" stroke-width="1.5"/>';
  data.forEach((d,i)=>{const cx=8+slot*i+slot/2;if(d.v!==null&&d.v!==undefined){const h=Math.max(6,baseY-y(d.v)),ratio=pace(d),fill=d.current?'url(#grad-'+field+')':d.partial?'#454b74':ratio>=1?'url(#grad-'+field+')':ratio>=.6?'#d99a3d':'#c94f63';if(d.current)svg+='<rect x="'+(cx-barW/2-5)+'" y="'+(baseY-h-5)+'" width="'+(barW+10)+'" height="'+(h+5)+'" rx="10" fill="none" stroke="#fff" stroke-opacity=".25" stroke-dasharray="4 4"/>';svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-h)+'" width="'+barW+'" height="'+h+'" rx="8" fill="'+fill+'"/><text class="fd-val" x="'+cx+'" y="'+(baseY-h-10)+'" text-anchor="middle">'+(opts.plus&&d.v>0?"+":"")+fmt(d.v)+'</text>';}else svg+='<rect x="'+(cx-barW/2)+'" y="'+(baseY-7)+'" width="'+barW+'" height="7" rx="3.5" fill="none" stroke="#454b74" stroke-dasharray="4 4"/>';svg+='<text x="'+cx+'" y="'+(baseY+22)+'" text-anchor="middle" '+(d.current?'fill="#fff" font-weight="850"':'')+'>'+d.label+'</text>';if(d.sub)svg+='<text x="'+cx+'" y="'+(baseY+40)+'" text-anchor="middle">'+d.sub+'</text>';});
  let path="";data.forEach((d,i)=>{const x1=i===0?8:8+slot*i,x2=i===data.length-1?W-8:8+slot*(i+1),gy=y(d.goal||0);path+=(i===0?"M":"L")+x1+","+gy+"L"+x2+","+gy;});svg+='<path d="'+path+'" fill="none" stroke="#ffd18a" stroke-width="2.2" stroke-dasharray="8 6" stroke-linecap="round"/>';
- const cur=data.find(d=>d.current)||data[data.length-1],goalAbove=(cur.goal||0)>cap,goalValue=(opts.plus?"+":"")+fmt(Math.round(cur.goal)),goalLabel=(mgPeriod==="day"?"Meta: ~"+goalValue+"/dia":mgPeriod==="week"?"Meta: "+goalValue+"/semana":"Meta: "+goalValue+"/mês")+(goalAbove?" ↑":"");
+ const cur=data.find(d=>d.current)||data[data.length-1],goalAbove=(cur.goal||0)>cap,goalValue=(opts.plus?"+":"")+fmt(Math.round(cur.goal)),goalLabel=(mgPeriod==="day"?"Meta: ~"+goalValue+"/dia":mgPeriod==="weekday"?"Meta total no período":mgPeriod==="week"?"Meta: "+goalValue+"/semana":"Meta: "+goalValue+"/mês")+(goalAbove?" ↑":"");
  svg+='<text class="fd-goal-label" x="'+(W-10)+'" y="'+Math.max(16,y(cur.goal||0)-10)+'" text-anchor="end">'+goalLabel+'</text></svg>';
- const real=cur.v,goal=cur.goal,p=real===null||real===undefined?0:pct(real,goal),unit=field==="followers"?"seguidores":field==="views"?"views":"publicações",title=mgPeriod==="day"?"Hoje":mgPeriod==="week"?"Semana":"Mês",pending=real===null||real===undefined;
+ const real=cur.v,goal=cur.goal,p=real===null||real===undefined?0:pct(real,goal),unit=field==="followers"?"seguidores":field==="views"?"views":"publicações",title=mgPeriod==="day"?"Hoje":mgPeriod==="weekday"?"Dia da semana":mgPeriod==="week"?"Semana":"Mês",pending=real===null||real===undefined;
  const cons=pending?'aguardando <small>de '+(opts.plus?"+":"")+fmt(Math.round(goal))+" "+unit+"</small>":(opts.plus&&real>0?"+":"")+fmt(real)+' <small>de '+(opts.plus?"+":"")+fmt(Math.round(goal))+" "+unit+" ·</small> <span>"+p+"%</span>";
  const note=field==="views"&&Number(metrics.at(-1)?.raw?.views_today_partial||0)>0?"Hoje parcial: "+fmt(metrics.at(-1).raw.views_today_partial)+" views dos vídeos de hoje — total oficial fecha amanhã.":"";
  const el=document.getElementById(elId);el.innerHTML='<div class="mg-head"><span class="mg-title">'+title+'</span><span class="mg-cons">'+cons+'</span></div><div class="mg-bar"><i style="width:'+Math.min(100,p)+'%;background:linear-gradient(90deg,'+opts.c2+','+opts.c1+')"></i></div>'+(note?'<div class="mg-note">'+note+'</div>':'')+'<div class="mg-scroll">'+svg+'</div>';
@@ -782,7 +787,7 @@ function renderDailyCharts(){
 }
 function renderManagement(){
  const now=new Date(),today=dateKey(now),start=mgPeriod==="day"?today:mgPeriod==="week"?mgWeekStart(today):today.slice(0,7)+"-01",end=mgPeriod==="day"?today:mgPeriod==="week"?mgAddDays(start,6):today.slice(0,7)+"-"+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,"0");
- const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end))+" (domingo a sábado)":mgPeriod==="weekday"?"Ranking dos dias desta semana · valores individuais, do maior para o menor":"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const p=document.getElementById("periodLabel");if(p)p.textContent=mgPeriod==="day"?"Hoje, "+shortDate(parseDate(today))+" · realizado do dia":mgPeriod==="week"?"Semana de "+shortDate(parseDate(start))+" a "+shortDate(parseDate(end))+" (domingo a sábado)":mgPeriod==="weekday"?"Ranking por dia da semana · soma das ocorrências no período, do maior para o menor":"Mês de "+now.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
  ["followersHint","viewsHint","postsHint"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent="Arraste para ver desde "+shortDate(parseDate(metrics[0]?.metric_date||today));});
  renderDailyCharts();
 }
